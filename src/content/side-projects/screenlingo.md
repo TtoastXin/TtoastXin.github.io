@@ -4,6 +4,8 @@ summary: Double-tap the back of your iPhone to read a German or Dutch app in Eng
 platform: iOS app
 page: /screenlingo/
 links:
+  - label: App Store
+    url: https://apps.apple.com/app/screenlingo/id6824704522
   - label: Support
     url: /screenlingo/
   - label: Privacy

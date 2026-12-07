@@ -4,6 +4,8 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
 import { withBase } from '../../lib/url';
 
 const contact = 'xinzhao.dev@gmail.com';
+// Region-free link: Apple opens the visitor's own storefront.
+const appStore = 'https://apps.apple.com/app/screenlingo/id6824704522';
 ---
 
 <BaseLayout
@@ -16,6 +18,9 @@ const contact = 'xinzhao.dev@gmail.com';
       <p class="muted">
         Read German or Dutch apps in English or Chinese. Double-tap the back of your phone and
         ScreenLingo shows the same screen, translated.
+      </p>
+      <p>
+        <a href={appStore}>Download ScreenLingo on the App Store</a>
       </p>
     </header>
 
