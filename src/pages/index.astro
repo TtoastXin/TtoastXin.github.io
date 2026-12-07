@@ -6,7 +6,6 @@ import SideProjectCard from '../components/SideProjectCard.astro';
 import Supervision from '../components/Supervision.astro';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import { news } from '../data/news';
-import { talks } from '../data/talks';
 import { getNotes, getPublications, getSideProjects } from '../lib/content';
 import { withBase } from '../lib/url';
 import { site } from '../site.config';
@@ -115,36 +114,6 @@ const jsonLd = {
     </section>
   )}
 
-  {talks.length > 0 && (
-    <section class="section" aria-labelledby="talks-heading">
-      <div class="section-head">
-        <h2 id="talks-heading">Talks and posters</h2>
-      </div>
-      <ul class="dated section-body">
-        {talks.map((talk) => (
-          <li>
-            <span class="meta">{talk.date.replace('-', '·')}</span>
-            <span>
-              <span class="talk-title">{talk.title}</span>
-              <br />
-              <span class="muted small">
-                {talk.kind} · {talk.event}, {talk.place}
-              </span>
-              {talk.link && (
-                <>
-                  {' '}
-                  <a class="nowrap" href={talk.link.url}>
-                    {talk.link.label} →
-                  </a>
-                </>
-              )}
-            </span>
-          </li>
-        ))}
-      </ul>
-    </section>
-  )}
-
   {recentNotes.length > 0 && (
     <section class="section" aria-labelledby="notes-heading">
       <div class="section-head">
@@ -238,16 +207,8 @@ const jsonLd = {
     border-bottom: 1px solid var(--rule);
   }
 
-  .talk-title {
-    color: var(--fg-soft);
-  }
-
   .nowrap {
     white-space: nowrap;
-  }
-
-  .small {
-    font-size: 0.9rem;
   }
 
   @media (max-width: 40rem) {
