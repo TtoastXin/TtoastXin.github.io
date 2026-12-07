@@ -35,7 +35,7 @@ interface SiteConfig {
 
 export const site: SiteConfig = {
   name: 'Xin Zhao',
-  tagline: 'Getting more out of pretrained models',
+  tagline: 'PhD candidate at MPI CBS',
   description:
     'Xin Zhao is a PhD candidate at the Max Planck Institute for Human Cognitive and Brain Sciences, working on adapting pretrained generative models through fine-tuning and test-time adaptation.',
   bio: [
