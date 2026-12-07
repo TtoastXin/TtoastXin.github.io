@@ -7,43 +7,53 @@ interface Props {
 }
 
 const { title, authors, venue, year, status, note, links, draft } = Astro.props.publication.data;
-const details = [venue, String(year), status !== 'published' ? status : undefined, note]
+const details = [status !== 'published' ? status : undefined, note]
   .filter((part) => part !== undefined)
   .join(' · ');
+const href = links[0]?.url;
 ---
 
 <li class="publication">
-  <p class="title">{title}</p>
-  <p class="authors">
-    {authors.map((author, i) => (
-      <>
-        {i > 0 && ', '}
-        {site.authorAliases.includes(author) ? <strong>{author}</strong> : author}
-      </>
-    ))}
-  </p>
-  <p class="meta">
-    {details}
-    {draft && <span class="draft">draft</span>}
-  </p>
-  {links.length > 0 && (
-    <ul class="inline-list">
-      {links.map((link) => (
-        <li>
-          <a href={link.url}>{link.label}</a>
-        </li>
+  <span class="meta year">{year}</span>
+  <div>
+    <p class="title">
+      {href ? <a href={href}>{title}</a> : title}
+      {draft && <span class="draft">draft</span>}
+    </p>
+    <p class="authors">
+      {authors.map((author, i) => (
+        <>
+          {i > 0 && ', '}
+          {site.authorAliases.includes(author) ? <strong>{author}</strong> : author}
+        </>
       ))}
-    </ul>
-  )}
+    </p>
+    <p class="venue">
+      <em>{venue}</em>
+      {details && <span> · {details}</span>}
+      {links.length > 0 && (
+        <span class="links">
+          {links.map((link) => (
+            <a href={link.url}>{link.label}</a>
+          ))}
+        </span>
+      )}
+    </p>
+  </div>
 </li>
 
 <style>
   .publication {
-    padding-block: 0.85rem;
+    display: grid;
+    grid-template-columns: 4.5rem 1fr;
+    gap: 1.5rem;
+    padding-block: 1.25rem;
+    border-top: 1px solid var(--rule);
   }
 
-  .publication + :global(.publication) {
-    border-top: 1px solid var(--rule);
+  .year {
+    font-size: 0.8125rem;
+    padding-top: 0.3rem;
   }
 
   p {
@@ -51,10 +61,24 @@ const details = [venue, String(year), status !== 'published' ? status : undefine
   }
 
   .title {
-    font-weight: 600;
+    font-family: var(--font-serif);
+    font-size: 1.2rem;
+    line-height: 1.35;
+    margin-bottom: 0.4rem;
   }
 
-  .authors {
+  .title a {
+    color: var(--fg);
+  }
+
+  .title a:hover {
+    color: var(--accent);
+  }
+
+  .authors,
+  .venue {
+    font-size: 0.875rem;
+    line-height: 1.55;
     color: var(--muted);
   }
 
@@ -63,11 +87,27 @@ const details = [venue, String(year), status !== 'published' ? status : undefine
     font-weight: 600;
   }
 
-  .draft {
-    margin-left: 0.5rem;
+  .venue {
+    margin-top: 0.35rem;
   }
 
-  ul {
-    margin-top: 0.35rem;
+  .links {
+    display: inline-flex;
+    gap: 0.75rem;
+    margin-left: 0.75rem;
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+  }
+
+  .draft {
+    margin-left: 0.5rem;
+    vertical-align: middle;
+  }
+
+  @media (max-width: 40rem) {
+    .publication {
+      grid-template-columns: 1fr;
+      gap: 0.15rem;
+    }
   }
 </style>

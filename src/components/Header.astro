@@ -55,30 +55,38 @@ const isCurrent = (href: string) => Astro.url.pathname.startsWith(withBase(href)
     display: flex;
     flex-wrap: wrap;
     justify-content: space-between;
-    align-items: baseline;
-    gap: 0.5rem 1.5rem;
-    padding-block: 1.1rem;
+    align-items: center;
+    gap: 0.5rem 2rem;
+    padding-block: 1.25rem;
   }
 
   .name {
-    font-weight: 600;
+    font-family: var(--font-serif);
+    font-size: 1.375rem;
+    font-weight: 500;
+    letter-spacing: -0.01em;
     color: var(--fg);
     text-decoration: none;
+  }
+
+  nav ul {
+    gap: 0.25rem 1.75rem;
   }
 
   nav a {
     color: var(--muted);
     text-decoration: none;
-    font-size: 0.95rem;
+    font-size: 0.9rem;
+    padding-bottom: 2px;
   }
 
   nav a:hover,
   nav a[aria-current='page'] {
     color: var(--fg);
+    text-decoration: none;
   }
 
   nav a[aria-current='page'] {
-    text-decoration: underline;
-    text-decoration-color: var(--accent);
+    border-bottom: 1.5px solid var(--accent);
   }
 </style>

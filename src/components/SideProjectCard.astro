@@ -1,0 +1,139 @@
+---
+import type { CollectionEntry } from 'astro:content';
+import { withBase } from '../lib/url';
+
+interface Props {
+  entry: CollectionEntry<'sideProjects'>;
+  headingLevel?: 'h2' | 'h3';
+}
+
+const { entry, headingLevel = 'h3' } = Astro.props;
+const { title, summary, platform, page, links, draft } = entry.data;
+const Heading = headingLevel;
+const resolve = (url: string) => (url.startsWith('/') ? withBase(url) : url);
+const appStore = links.find((link) => link.label === 'App Store');
+// The project's own page is linked from the title, so leave it out of the link row.
+const otherLinks = links.filter((link) => link !== appStore && link.url !== page);
+const pageLink = page ? links.find((link) => link.url === page) : undefined;
+---
+
+<article class="card">
+  <div class="top">
+    <Heading class="title">{page ? <a href={withBase(page)}>{title}</a> : title}</Heading>
+    {platform && (
+      <span class="meta">
+        {platform}
+        {appStore && ' · on the App Store'}
+      </span>
+    )}
+    {draft && <span class="draft">draft</span>}
+  </div>
+  <p class="summary">{summary}</p>
+  {(appStore || otherLinks.length > 0 || pageLink) && (
+    <div class="actions">
+      {appStore && (
+        <a class="store" href={appStore.url}>
+          <svg
+            aria-hidden="true"
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <rect x="6" y="2" width="12" height="20" rx="3" />
+            <path d="M11 18h2" />
+          </svg>
+          <span class="store-text">
+            <span class="small">Download on the</span>
+            <span class="big">App Store</span>
+          </span>
+        </a>
+      )}
+      {pageLink && <a href={resolve(pageLink.url)}>{pageLink.label}</a>}
+      {otherLinks.map((link) => (
+        <a href={resolve(link.url)}>{link.label}</a>
+      ))}
+    </div>
+  )}
+</article>
+
+<style>
+  .card {
+    padding: 1.5rem 1.75rem;
+    background: var(--surface);
+    border: 1px solid var(--rule);
+    border-radius: 8px;
+  }
+
+  .card + :global(.card) {
+    margin-top: 1rem;
+  }
+
+  .top {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 0.25rem 1rem;
+  }
+
+  .title {
+    font-size: 1.4rem;
+  }
+
+  .title a {
+    color: var(--fg);
+  }
+
+  .summary {
+    margin: 0.4rem 0 0;
+    font-size: 0.95rem;
+    color: var(--muted);
+  }
+
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 1.5rem;
+    margin-top: 1rem;
+    font-size: 0.875rem;
+  }
+
+  .store {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.625rem;
+    min-height: 2.75rem;
+    padding: 0 1rem 0 0.875rem;
+    border-radius: 10px;
+    background: var(--fg);
+    color: var(--bg);
+  }
+
+  .store:hover {
+    background: var(--fg-soft);
+    color: var(--bg);
+    text-decoration: none;
+  }
+
+  .store-text {
+    display: flex;
+    flex-direction: column;
+    line-height: 1.15;
+  }
+
+  .small {
+    font-size: 0.65rem;
+    opacity: 0.8;
+  }
+
+  .big {
+    font-size: 0.95rem;
+    font-weight: 600;
+  }
+</style>

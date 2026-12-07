@@ -15,7 +15,7 @@ interface SiteConfig {
   /** Short introduction on the home page, one string per paragraph. */
   bio: string[];
   role: string;
-  affiliation: { name: string; department: string; url: string; city: string };
+  affiliation: { name: string; short: string; department: string; url: string; city: string };
   /** PhD supervision, rendered as one sentence on the home and About pages. */
   supervision: {
     supervisors: Person[];
@@ -45,6 +45,7 @@ export const site: SiteConfig = {
   role: 'PhD candidate',
   affiliation: {
     name: 'Max Planck Institute for Human Cognitive and Brain Sciences',
+    short: 'MPI CBS',
     department: 'Department of Neurophysics',
     url: 'https://www.cbs.mpg.de',
     city: 'Leipzig, Germany',

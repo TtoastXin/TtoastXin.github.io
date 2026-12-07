@@ -2,15 +2,20 @@
 import ContactLinks from '../components/ContactLinks.astro';
 import NoteList from '../components/NoteList.astro';
 import PublicationEntry from '../components/PublicationEntry.astro';
+import SideProjectCard from '../components/SideProjectCard.astro';
 import Supervision from '../components/Supervision.astro';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import { news } from '../data/news';
 import { talks } from '../data/talks';
-import { getNotes, getPublications } from '../lib/content';
+import { getNotes, getPublications, getSideProjects } from '../lib/content';
 import { withBase } from '../lib/url';
 import { site } from '../site.config';
 
-const [publications, notes] = await Promise.all([getPublications(), getNotes()]);
+const [publications, notes, sideProjects] = await Promise.all([
+  getPublications(),
+  getNotes(),
+  getSideProjects(),
+]);
 const recentNotes = notes.slice(0, 3);
 
 const jsonLd = {
@@ -41,30 +46,33 @@ const jsonLd = {
 
 <BaseLayout type="profile" jsonLd={jsonLd}>
   <section class="intro" aria-labelledby="intro-name">
-    {site.photo && (
-      <img
-        class="photo"
-        src={withBase(site.photo)}
-        alt={`Portrait of ${site.name}`}
-        width="640"
-        height="640"
-      />
-    )}
-    <div>
+    <div class="intro-text">
       <h1 id="intro-name">{site.name}</h1>
-      <p class="affiliation">
-        {site.role}, {site.affiliation.department}
-        <br />
-        <a href={site.affiliation.url}>{site.affiliation.name}</a>, {site.affiliation.city}
+      <p class="role">
+        {site.role}, {site.affiliation.department} · {site.affiliation.short},{' '}
+        {site.affiliation.city.split(',')[0]}
       </p>
       {site.bio.map((paragraph) => (
-        <p>{paragraph}</p>
+        <p class="bio">{paragraph}</p>
       ))}
-      <p>
-        <Supervision />
-      </p>
-      <ContactLinks />
+      <ContactLinks variant="buttons" />
     </div>
+    <aside class="intro-side">
+      {site.photo && (
+        <img
+          class="photo"
+          src={withBase(site.photo)}
+          alt={`Portrait of ${site.name}`}
+          width="640"
+          height="640"
+        />
+      )}
+      <p>
+        <a href={site.affiliation.url}>{site.affiliation.name}</a>, {site.affiliation.city}
+        <br />
+        <Supervision compact />
+      </p>
+    </aside>
   </section>
 
   {news.length > 0 && (
@@ -72,16 +80,18 @@ const jsonLd = {
       <div class="section-head">
         <h2 id="news-heading">News</h2>
       </div>
-      <ul class="dated">
+      <ul class="dated section-body">
         {news.map((item) => (
           <li>
-            <span class="meta">{item.date}</span>
+            <span class="meta">{item.date.replace('-', '·')}</span>
             <span>
               {item.text}
               {item.link && (
                 <>
                   {' '}
-                  <a href={item.link.url}>[{item.link.label}]</a>
+                  <a class="nowrap" href={item.link.url}>
+                    {item.link.label} →
+                  </a>
                 </>
               )}
             </span>
@@ -95,9 +105,9 @@ const jsonLd = {
     <section class="section" aria-labelledby="publications-heading">
       <div class="section-head">
         <h2 id="publications-heading">Publications</h2>
-        {site.scholar && <a href={site.scholar}>Google Scholar</a>}
+        {site.scholar && <a href={site.scholar}>Google Scholar →</a>}
       </div>
-      <ol class="plain">
+      <ol class="plain section-body">
         {publications.map((publication) => (
           <PublicationEntry publication={publication} />
         ))}
@@ -110,20 +120,22 @@ const jsonLd = {
       <div class="section-head">
         <h2 id="talks-heading">Talks and posters</h2>
       </div>
-      <ul class="dated">
+      <ul class="dated section-body">
         {talks.map((talk) => (
           <li>
-            <span class="meta">{talk.date}</span>
+            <span class="meta">{talk.date.replace('-', '·')}</span>
             <span>
               <span class="talk-title">{talk.title}</span>
               <br />
-              <span class="muted">
+              <span class="muted small">
                 {talk.kind} · {talk.event}, {talk.place}
               </span>
               {talk.link && (
                 <>
                   {' '}
-                  <a href={talk.link.url}>[{talk.link.label}]</a>
+                  <a class="nowrap" href={talk.link.url}>
+                    {talk.link.label} →
+                  </a>
                 </>
               )}
             </span>
@@ -137,42 +149,83 @@ const jsonLd = {
     <section class="section" aria-labelledby="notes-heading">
       <div class="section-head">
         <h2 id="notes-heading">Notes</h2>
-        {notes.length > recentNotes.length && <a href={withBase('/notes/')}>All notes</a>}
+        {notes.length > recentNotes.length && <a href={withBase('/notes/')}>All notes →</a>}
       </div>
-      <NoteList notes={recentNotes} />
+      <div class="section-body">
+        <NoteList notes={recentNotes} />
+      </div>
+    </section>
+  )}
+
+  {sideProjects.length > 0 && (
+    <section class="section" aria-labelledby="tinkering-heading">
+      <div class="section-head">
+        <h2 id="tinkering-heading">Tinkering</h2>
+      </div>
+      <div class="section-body">
+        {sideProjects.map((entry) => (
+          <SideProjectCard entry={entry} />
+        ))}
+      </div>
     </section>
   )}
 </BaseLayout>
 
 <style>
   .intro {
-    display: grid;
-    grid-template-columns: 11rem 1fr;
-    gap: 2.25rem;
-    align-items: start;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2.5rem 4rem;
+    align-items: flex-start;
   }
 
-  .photo {
-    width: 100%;
-    height: auto;
-    aspect-ratio: 1;
-    object-fit: cover;
-    border-radius: 6px;
+  .intro-text {
+    flex: 999 1 30rem;
+    min-width: 0;
   }
 
   h1 {
-    margin-bottom: 0.4rem;
+    margin-bottom: 0.5rem;
   }
 
-  .affiliation {
-    color: var(--muted);
+  .role {
     font-size: 0.95rem;
     line-height: 1.5;
-    margin-bottom: 1.25rem;
+    color: var(--muted);
+    margin-bottom: 1.75rem;
+  }
+
+  .bio {
+    font-size: 1.03rem;
+    line-height: 1.7;
+    color: var(--fg-soft);
+    max-width: 37.5rem;
   }
 
   .intro :global(.contact) {
-    margin-top: 1.25rem;
+    margin-top: 1.75rem;
+  }
+
+  .intro-side {
+    flex: 1 1 16rem;
+    max-width: 18.75rem;
+  }
+
+  .photo {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 4 / 5;
+    object-fit: cover;
+    border-radius: 4px;
+    margin-bottom: 1rem;
+  }
+
+  .intro-side p {
+    margin: 0;
+    font-size: 0.84rem;
+    line-height: 1.6;
+    color: var(--muted);
   }
 
   .plain {
@@ -181,44 +234,30 @@ const jsonLd = {
     margin: 0;
   }
 
-  .dated {
-    list-style: none;
-    padding: 0;
-    margin: 0;
-  }
-
-  .dated li {
-    display: grid;
-    grid-template-columns: 5.5rem 1fr;
-    gap: 1rem;
-    padding-block: 0.6rem;
-  }
-
-  .dated li + li {
-    border-top: 1px solid var(--rule);
-  }
-
-  .dated .meta {
-    padding-top: 0.2rem;
+  .plain :global(.publication:last-child) {
+    border-bottom: 1px solid var(--rule);
   }
 
   .talk-title {
-    font-weight: 600;
+    color: var(--fg-soft);
+  }
+
+  .nowrap {
+    white-space: nowrap;
+  }
+
+  .small {
+    font-size: 0.9rem;
   }
 
   @media (max-width: 40rem) {
-    .intro {
-      grid-template-columns: 1fr;
-      gap: 1.25rem;
+    .intro-side {
+      order: -1;
+      max-width: 9rem;
     }
 
-    .photo {
-      width: 8.5rem;
-    }
-
-    .dated li {
-      grid-template-columns: 1fr;
-      gap: 0;
+    .intro-side p {
+      display: none;
     }
   }
 </style>

@@ -1,10 +1,16 @@
 ---
 import { site } from '../site.config';
 
+interface Props {
+  /** Short form for the home page sidebar: "Supervised by …; advised by …". */
+  compact?: boolean;
+}
+
+const { compact = false } = Astro.props;
 const { supervisors, externalAdvisor } = site.supervision;
 ---
 
-My PhD is supervised by{' '}
+{compact ? 'Supervised by ' : 'My PhD is supervised by '}
 {supervisors.map((person, i) => (
   <>
     {i > 0 && (i === supervisors.length - 1 ? ' and ' : ', ')}
@@ -12,10 +18,17 @@ My PhD is supervised by{' '}
   </>
 ))}
 {externalAdvisor ? (
-  <>
-    , with <a href={externalAdvisor.url}>{externalAdvisor.name}</a> ({externalAdvisor.institution})
-    as external advisor.
-  </>
+  compact ? (
+    <>
+      ; advised by <a href={externalAdvisor.url}>{externalAdvisor.name}</a> (
+      {externalAdvisor.institution}).
+    </>
+  ) : (
+    <>
+      , with <a href={externalAdvisor.url}>{externalAdvisor.name}</a> ({externalAdvisor.institution}
+      ) as external advisor.
+    </>
+  )
 ) : (
   '.'
 )}

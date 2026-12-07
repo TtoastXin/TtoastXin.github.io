@@ -1,12 +1,15 @@
 ---
 import { site } from '../site.config';
-import ContactLinks from './ContactLinks.astro';
+
+const year = new Date().getFullYear();
 ---
 
 <footer class="site-footer">
   <div class="wrap inner">
-    <ContactLinks />
-    <p class="meta">{site.email}</p>
+    <span>
+      © {year} {site.name} · {site.affiliation.city.split(',')[0]}
+    </span>
+    <a href={`mailto:${site.email}`}>{site.email}</a>
   </div>
 </footer>
 
@@ -19,13 +22,17 @@ import ContactLinks from './ContactLinks.astro';
     display: flex;
     flex-wrap: wrap;
     justify-content: space-between;
-    align-items: baseline;
     gap: 0.5rem 1.5rem;
-    padding-block: 1.5rem;
-    font-size: 0.95rem;
+    padding-block: 1.75rem;
+    font-size: 0.8125rem;
+    color: var(--muted);
   }
 
-  p {
-    margin: 0;
+  a {
+    color: var(--muted);
+  }
+
+  a:hover {
+    color: var(--fg);
   }
 </style>
