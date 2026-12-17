@@ -37,9 +37,9 @@ export const site: SiteConfig = {
   name: 'Xin Zhao',
   tagline: 'PhD candidate at MPI CBS',
   description:
-    'Xin Zhao is a PhD candidate at the Max Planck Institute for Human Cognitive and Brain Sciences, working on adapting pretrained generative models through fine-tuning and test-time adaptation.',
+    'Xin Zhao is a PhD candidate at the Max Planck Institute for Human Cognitive and Brain Sciences, working on efficient adaptation and inference for generative models.',
   bio: [
-    'I am interested in adapting pretrained generative models to new tasks and conditions, through fine-tuning and test-time adaptation. My current work develops these ideas for diffusion models, with simulation-based inference and inverse problems as testbeds.',
+    'I am interested in efficient adaptation and inference for generative models. My current research focuses on post-training and test-time adaptation of diffusion models, with simulation-based inference and imaging inverse problems as testbeds.',
     'My PhD project is on deep learning reconstruction for fast, ultra-high-resolution MRI. Before that, I worked on medical image analysis, including cardiac MRI segmentation and CT-based assessment of pulmonary hypertension.',
   ],
   role: 'PhD candidate',
@@ -66,6 +66,6 @@ export const site: SiteConfig = {
   scholar: 'https://scholar.google.com/citations?user=58Qfq38AAAAJ',
   linkedin: 'https://www.linkedin.com/in/xin-zhao-b3999a352',
   photo: '/photo.jpg',
-  // cv: '/cv.pdf',
+  cv: '/cv.pdf',
   authorAliases: ['Xin Zhao', 'X. Zhao'],
 };

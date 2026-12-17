@@ -10,7 +10,7 @@ export interface NewsItem {
 export const news: NewsItem[] = [
   {
     date: '2026-12',
-    text: 'Spectra has been accepted at ICLR 2027.',
+    text: 'Thrilled to share that Spectra has been accepted at ICLR 2027! 🎉 It lets a pretrained diffusion model for simulation-based inference adapt to a new prior at test time, without new simulations or retraining.',
     link: { label: 'arXiv', url: 'https://arxiv.org/abs/2610.08021' },
   },
   {
