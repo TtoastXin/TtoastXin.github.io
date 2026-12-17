@@ -9,6 +9,16 @@ export interface NewsItem {
 
 export const news: NewsItem[] = [
   {
+    date: '2026-12',
+    text: 'Spectra has been accepted at ICLR 2027.',
+    link: { label: 'arXiv', url: 'https://arxiv.org/abs/2610.08021' },
+  },
+  {
+    date: '2026-12',
+    text: 'New preprint: geometry-conditioned post-training of diffusion priors for inverse problems.',
+    link: { label: 'arXiv', url: 'https://arxiv.org/abs/2612.25473' },
+  },
+  {
     date: '2026-10',
     text: 'Spectra, on test-time prior adaptation for simulation-based inference, is on arXiv.',
     link: { label: 'arXiv', url: 'https://arxiv.org/abs/2610.08021' },

@@ -6,7 +6,7 @@ built: A test-time adaptation method that uses an exact score-transport identity
 result: Across six SBI benchmarks, accurate adaptation under strong prior shifts at low online sampling cost.
 kind: [paper, code]
 links:
-  - label: Paper
+  - label: Paper (ICLR 2027)
     url: https://arxiv.org/abs/2610.08021
   - label: Code
     url: https://github.com/TtoastXin/Spectra
