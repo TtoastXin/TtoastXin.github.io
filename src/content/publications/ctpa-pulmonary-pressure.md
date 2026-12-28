@@ -16,6 +16,7 @@ authors:
 venue: Journal of Clinical Medicine
 year: 2023
 note: co-first author
+selected: true
 links:
   - label: DOI
     url: https://doi.org/10.3390/jcm12041297

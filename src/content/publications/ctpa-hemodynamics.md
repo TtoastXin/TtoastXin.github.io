@@ -18,6 +18,7 @@ authors:
 venue: International Journal of Cardiology
 year: 2025
 note: co-first author
+selected: true
 links:
   - label: DOI
     url: https://doi.org/10.1016/j.ijcard.2025.133457

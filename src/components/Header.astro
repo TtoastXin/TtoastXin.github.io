@@ -13,7 +13,7 @@ const [projects, sideProjects, publications, notes] = await Promise.all([
 // Sections without content stay out of the navigation.
 const items = [
   { href: '/work/', label: 'Work', show: projects.length > 0 },
-  { href: '/publications/', label: 'Publications', show: publications.length > 0 },
+  { href: '/publications/', label: 'Selected Publications', show: publications.length > 0 },
   { href: '/notes/', label: 'Notes', show: notes.length > 0 },
   { href: '/tinkering/', label: 'Tinkering', show: sideProjects.length > 0 },
   { href: '/about/', label: 'About', show: true },

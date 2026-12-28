@@ -13,6 +13,7 @@ authors:
   ]
 venue: International Journal of Imaging Systems and Technology
 year: 2024
+selected: true
 links:
   - label: DOI
     url: https://doi.org/10.1002/ima.22992

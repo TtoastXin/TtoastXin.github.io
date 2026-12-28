@@ -7,12 +7,12 @@ const publications = await getPublications();
 ---
 
 <BaseLayout
-  title="Publications"
-  description="Papers and preprints by Xin Zhao."
+  title="Selected Publications"
+  description="Selected papers and preprints by Xin Zhao."
   noindex={publications.length === 0}
 >
   <header class="page-head">
-    <h1>Publications</h1>
+    <h1>Selected Publications</h1>
   </header>
   {publications.length > 0 ? (
     <ol class="plain">

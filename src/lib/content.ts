@@ -15,7 +15,10 @@ export async function getSideProjects() {
 }
 
 export async function getPublications() {
-  const entries = await getCollection('publications', include);
+  const entries = await getCollection(
+    'publications',
+    (entry) => include(entry) && entry.data.selected,
+  );
   // Newest first; within a year, papers where my name comes earlier first.
   const position = (authors: string[]) => {
     const i = authors.findIndex((author) => site.authorAliases.includes(author));
