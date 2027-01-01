@@ -1,0 +1,42 @@
+---
+import type { CollectionEntry } from 'astro:content';
+import { site } from '../site.config';
+import PublicationEntry from './PublicationEntry.astro';
+
+interface Props {
+  publications: CollectionEntry<'publications'>[];
+  standalone?: boolean;
+}
+
+const { publications, standalone = false } = Astro.props;
+const Heading = standalone ? 'h1' : 'h2';
+---
+
+<section class:list={['section', { standalone }]} aria-labelledby="publications-heading">
+  <div class="section-head">
+    <Heading id="publications-heading">Selected Publications</Heading>
+    {site.scholar && <a href={site.scholar}>Google Scholar →</a>}
+  </div>
+  {publications.length > 0 ? (
+    <ol class="section-body">
+      {publications.map((publication) => (
+        <PublicationEntry publication={publication} />
+      ))}
+    </ol>
+  ) : (
+    <p class="section-body">Nothing listed yet.</p>
+  )}
+</section>
+
+<style>
+  .section.standalone {
+    margin-top: 0;
+    padding-top: 0;
+    border-top: 0;
+  }
+  ol {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+  }
+</style>

@@ -27,6 +27,8 @@ interface SiteConfig {
   linkedin?: string;
   /** Path under public/. */
   photo?: string;
+  /** Shared by the navigation and browser tab. */
+  icon: string;
   /** Path under public/, e.g. '/cv.pdf'. The CV link appears once this is set. */
   cv?: string;
   /** Author strings to highlight in publication lists. */
@@ -66,6 +68,7 @@ export const site: SiteConfig = {
   scholar: 'https://scholar.google.com/citations?user=58Qfq38AAAAJ',
   linkedin: 'https://www.linkedin.com/in/xin-zhao-b3999a352',
   photo: '/photo.jpg',
+  icon: '/frog.png',
   cv: '/cv.pdf',
   authorAliases: ['Xin Zhao', 'X. Zhao'],
 };

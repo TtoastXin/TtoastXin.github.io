@@ -1,7 +1,7 @@
 ---
 import ContactLinks from '../components/ContactLinks.astro';
 import NoteList from '../components/NoteList.astro';
-import PublicationEntry from '../components/PublicationEntry.astro';
+import PublicationList from '../components/PublicationList.astro';
 import SideProjectCard from '../components/SideProjectCard.astro';
 import Supervision from '../components/Supervision.astro';
 import BaseLayout from '../layouts/BaseLayout.astro';
@@ -123,19 +123,7 @@ const jsonLd = {
     </section>
   )}
 
-  {publications.length > 0 && (
-    <section class="section" aria-labelledby="publications-heading">
-      <div class="section-head">
-        <h2 id="publications-heading">Selected Publications</h2>
-        {site.scholar && <a href={site.scholar}>Google Scholar →</a>}
-      </div>
-      <ol class="plain section-body">
-        {publications.map((publication) => (
-          <PublicationEntry publication={publication} />
-        ))}
-      </ol>
-    </section>
-  )}
+  {publications.length > 0 && <PublicationList publications={publications} />}
 
   {recentNotes.length > 0 && (
     <section class="section" aria-labelledby="notes-heading">
@@ -228,11 +216,6 @@ const jsonLd = {
   .mentors {
     font-size: 0.945rem;
     color: var(--muted);
-    margin: 0;
-  }
-  .plain {
-    list-style: none;
-    padding: 0;
     margin: 0;
   }
   .nowrap {

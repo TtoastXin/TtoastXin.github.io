@@ -164,7 +164,7 @@ a:hover {
   flex-direction: column;
   gap: 0.8rem;
 }
-.section-head h2 {
+.section-head :is(h1, h2) {
   font-size: 1.36rem;
   font-weight: 610;
   line-height: 1.2;

@@ -28,7 +28,7 @@ const isCurrent = (href: string) =>
 
 <header class="wrap site-header">
   <a class="brand" href={withBase('/')} aria-label={`${site.name} home`}>
-    <img src={withBase('/favicon.svg')} alt="" width="44" height="44" />
+    <img src={withBase(site.icon)} alt="" width="44" height="44" />
   </a>
   <nav aria-label="Main">
     <button
@@ -135,8 +135,9 @@ const isCurrent = (href: string) =>
     text-decoration: none;
   }
   .brand img {
-    width: 2.35rem;
+    width: 2.75rem;
     height: auto;
+    border-radius: 50%;
   }
   nav {
     font-size: 0.93rem;
@@ -182,8 +183,7 @@ const isCurrent = (href: string) =>
       align-items: flex-start;
     }
     .brand img {
-      width: 2rem;
-      height: auto;
+      width: 2.45rem;
     }
     nav {
       gap: 0.9rem;
