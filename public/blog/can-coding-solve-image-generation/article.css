@@ -1,0 +1,136 @@
+/* The two articles and their photo credits are plain static documents. */
+:root {
+  --ink: #202625;
+  --quiet: #546162;
+  --link: #12655f;
+  --line: #d7ddda;
+  --paper: #fff;
+  --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Arial, "PingFang SC", "Microsoft YaHei", sans-serif;
+  --serif: Georgia, "Iowan Old Style", "Times New Roman", "Songti SC", STSong, serif;
+  font: 18px/1.82 var(--serif);
+  color: var(--ink);
+  background: var(--paper);
+  -webkit-text-size-adjust: 100%;
+}
+* { box-sizing: border-box }
+body { margin: 0 }
+main { width: min(100% - 44px, 730px); margin: 0 auto; padding: 28px 0 84px }
+nav,footer {
+  display:flex; flex-wrap:wrap; justify-content:space-between; gap: .75rem;
+  font: 14px/1.6 var(--sans); color: var(--quiet)
+}
+nav { padding: 0 0 13px; border-bottom: 1px solid var(--line) }
+nav span,footer span { display:flex; gap: 1rem }
+footer { margin-top: 40px; padding-top: 18px; border-top: 1px solid var(--line) }
+a { color:var(--link); text-decoration-thickness:1px; text-underline-offset:.19em; text-decoration-color:#8bb7b1 }
+a:focus-visible { outline:2px solid currentColor; outline-offset:3px }
+a:hover { text-decoration-color:currentColor }
+h1,h2,h3 { letter-spacing:-.021em; line-height:1.28; text-wrap:balance; margin-bottom:.65em; color:#161d1c }
+h1 { margin-top: .87em; font-size:clamp(35px, 5.5vw, 49px); line-height:1.14; letter-spacing:-.032em }
+h2 { margin-top:1.9em; font-size:1.67em }
+h3 { margin-top:1.7em; font-size:1.27em }
+p { margin: 1em 0; overflow-wrap:break-word }
+html[lang=zh-CN] article { font: 17.5px/1.94 var(--sans); line-break:strict }
+html[lang=zh-CN] h1 { font-family: var(--serif); font-size:clamp(30px,5vw,42px); line-height:1.38; letter-spacing:0 }
+html[lang=zh-CN] h2 { font-size:1.48em; letter-spacing:0 }
+html[lang=zh-CN] h3 { font-size:1.18em; letter-spacing:0 }
+html[lang=en] article { font-size:19.5px; line-height:1.7 }
+strong { font-weight:650 }
+blockquote { border-left:3px solid #6f9c95; margin:1.35rem 0; padding:0 .25em 0 1.12em; color:#394844 }
+blockquote p { margin:.6em 0 }
+code { font: .84em/1.5 ui-monospace,Menlo,Consolas,monospace; overflow-wrap:anywhere; background:#f1f4f3; padding:.1em .2em }
+figure { margin: 1.7rem 0 1.6rem; text-align:center; break-inside:avoid }
+figure>a,picture { display:block }
+h1 .keep { display:inline-block }
+.unit,.cost td:not(:first-child) { white-space:nowrap }
+figure img { display:block; height:auto; max-width:100%; margin:0 auto }
+figcaption { font: 14px/1.58 var(--sans); color:var(--quiet); text-align:left; margin:.64rem auto 0 }
+math { font-family:"STIX Two Math","Cambria Math", math; font-size:1em }
+.equation { margin:1.3em 0; overflow-x:auto; padding:.1em 0 .28em; overflow-y:hidden }
+math[display=block] { width:max-content; max-width:none; margin:0 auto; padding:.18em 0 }
+hr { border:none; border-top:1px solid var(--line); margin:2.6rem 0 1.5rem }
+table { width:100%; border-collapse:collapse; text-align:left; font:15px/1.55 var(--sans); font-variant-numeric:tabular-nums }
+th,td { vertical-align:top; padding:.62em .48em; border-bottom:1px solid var(--line) }
+th { font-weight:600; color:var(--quiet); border-bottom-color:#a6b0ad }
+th:first-child,td:first-child { padding-left:0 }
+th:last-child,td:last-child { padding-right:0 }
+.table-scroll { overflow-x:auto; margin:1.5em 0 }
+.notes { font: 15.5px/1.75 var(--sans); color:#384443 }
+.notes h2 { margin-top:.8em }
+.credits { font:16px/1.68 var(--sans) }
+.credits h1 { font-size:1.95rem }
+.credits a { overflow-wrap:anywhere }
+.credits table { font-size:14px }
+.credits td:first-child { white-space:nowrap; font-family:monospace }
+@media (min-width:940px) {
+  figure { margin-inline: -78px }
+  figure img { max-width:100% }
+  figcaption { max-width:730px }
+}
+@media (max-width:620px) {
+  :root { font-size:16px }
+  main { width:calc(100% - 36px); padding:17px 0 54px }
+  html[lang=zh-CN] article { font-size:16.5px; line-height:1.88 }
+  html[lang=en] article { font-size:18px }
+  h2 { font-size:1.44em }
+  html[lang=zh-CN] h1 { font-size:clamp(25px,8.75vw,32px) }
+  figure { margin-inline:-6px }
+  picture img { width:100%; aspect-ratio:auto }
+  figcaption { font-size:13px; margin-inline:6px }
+  table { font-size:13px; line-height:1.48 }
+  th,td { padding:.65em .28em }
+  .equation { font-size:.89em }
+  .notes { font-size:14.5px }
+  .credits table { font-size:12px }
+}
+@media print {
+  nav,footer { display:none }
+  main { width:100%; max-width:none; padding:0 }
+  figure { margin-inline:0 }
+  figure img { max-width:100%; max-height:72vh }
+  h1,h2,h3 { break-after:avoid }
+  table { break-inside:avoid }
+  a { color:inherit }
+  p { orphans:3; widows:3 }
+}
+
+pre { margin:1em 0; background:#f4f6f5; color:#202d2b; padding: 1em; border-left:2px solid #a3bfba; white-space: pre-wrap; overflow-wrap:anywhere; line-height:1.55 }
+pre code { font-size: .88em; background:none; padding:0; overflow-wrap:anywhere }
+.notes h3 { font:600 1.16em/1.45 var(--sans); margin:1.9em 0 .4em }
+article table:not(.downloads) td:last-child, article table:not(.downloads) th:last-child { text-align:right }
+.local tr:first-child td { background: #e9f4f0 }
+.local tr:nth-child(even) td { color:#576668 }
+.local tr:nth-child(odd) td:first-child,.cost td:first-child { font-weight:550; color:#115f57 }
+.neural td:first-child { color:#115f57 }
+.neural tbody tr:first-child td { background:#f2f5f4; color:#4b6061 }
+.neural tbody tr:nth-child(2) td { color:#8b391d; background:#fff6ee }
+.neural tbody tr:nth-child(4) td { background:#e9f4f0; color:#134f45 }
+.neural tbody tr:nth-child(2) td:first-child,.neural tbody tr:nth-child(4) td:first-child { font-weight:650 }
+.neural tbody tr:is(:nth-child(2),:nth-child(5),:nth-child(7),:nth-child(9)) td { border-bottom:1.5px solid #a6b0ad }
+.neural td:not(:first-child), .neural th:not(:first-child) { white-space:nowrap; text-align:right }
+.neural td:first-child,.neural th:first-child { padding-left:.55em }
+.neural td:last-child,.neural th:last-child { padding-right:.55em }
+@media (max-width:380px) {
+  .neural td,.neural th { font-size:12px; padding:.63em .27em }
+}
+.appendix { font:16px/1.76 var(--sans); overflow-wrap:anywhere }
+.appendix h1 { font-size:1.85em }
+.appendix h2 { font-size:1.32em }
+.appendix h3 { font-size:1.13em }
+.appendix pre { font-size:14px; }
+.appendix pre code { background:none; }
+.local td:not(:first-child), .local th:not(:first-child),.cost td:not(:first-child) { text-align:right }
+.local td:not(:first-child), .neural td:last-child { white-space:nowrap }
+.neural td:last-child { font-variant-numeric:tabular-nums }
+@media (max-width:620px) {
+  pre { font-size: 13px; padding: .8em; }
+  .local th { word-break: normal; overflow-wrap:break-word }
+  html[lang=en] .local th { font-size:12px }
+  .local td { font-size:12.5px }
+  .cost td:not(:first-child) { font-size:12px; padding-inline:.25em }
+  .cost th { font-size:12px }
+  .local tr td:first-child, .local tr th:first-child { min-width: 62px }
+}
+@media(max-width:350px) {
+  html[lang=en] .equation { font-size:.81em }
+}

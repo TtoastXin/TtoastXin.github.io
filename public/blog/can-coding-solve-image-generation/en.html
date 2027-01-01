@@ -1,0 +1,1056 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Can Coding Solve Image Generation?</title>
+<link rel="stylesheet" href="article.css">
+<link rel="stylesheet" href="../reader.css">
+<script defer src="../reader.js"></script>
+<link rel="alternate" hreflang="zh-CN" href="index.html">
+<link rel="alternate" hreflang="en" href="en.html">
+</head>
+<body>
+<main id="top">
+<nav><span><a href="index.html" lang="zh-CN" hreflang="zh-CN">中文</a><b>English</b></span><a href="#samples">Reproduction</a></nav>
+<article>
+<h1 id="title">Can Coding Solve Image Generation?</h1>
+<p>I got pretty excited reading Jiayi Weng’s two posts on Heuristic Learning (HL), <a href="https://trinkle23897.github.io/learning-beyond-gradients/">Learning Beyond Gradients</a> and <a href="https://trinkle23897.github.io/beating-neural-nets/">Beating Neural Nets with Code</a>. I wanted to see what Gemini, GPT and Claude would do with a problem I thought might be harder.</p>
+<p><strong>Can you do image generation without neural networks?</strong></p>
+<p>In Jiayi’s ImageNet experiment, a language model writes a classifier. It can inspect the results, change the code and try again. After enough iterations, you have a program that runs on its own. That’s the part of HL I wanted to try here.</p>
+<p>I followed Jiayi’s lead, but this time the task was image generation. The program doesn’t even get a photograph as input. All I give it is a random seed, and I expect a photograph of a face in return. I ran the experiment with Gemini Carbon-high, GPT-6.3-Astra Max and Claude Opus 5.6 Max, the best models I had access to. (I left out Fable because I’ve had consistently poor experiences with it, especially when talking through scientific questions.)</p>
+<figure>
+<a href="assets/results.png"><picture><source media="(max-width: 620px)" srcset="assets/results-small.png" width="793" height="728"><img width="883" height="529" src="assets/results.png" alt="The first three rows show the final versions from Gemini, GPT-6.3-Astra (Astra for short) and Claude. The bottom row is real FFHQ. Six consecutive images per row, no cherry-picking. I stopped Claude’s run at Q4." /></picture></a>
+<figcaption aria-hidden="true">The first three rows show the final versions from Gemini, GPT-6.3-Astra (Astra for short) and Claude. The bottom row is real FFHQ. Six consecutive images per row, no cherry-picking. I stopped Claude’s run at Q4.</figcaption>
+</figure>
+<p>To my eye, GPT-Astra was miles ahead of Gemini and Claude. I could easily have mistaken some of its images for real photographs. Look at the person in the purple knit hat at the far right of the second row. As they smile, their eyes crinkle and their nose scrunches up too.</p>
+<p>The program Astra wrote generated that entire row without using a single neural network. It took Astra just <strong>25 minutes</strong> to go from reading the prompt to handing in the code. Gemini took seven or eight hours. I stopped Claude after it had been working flat out for five hours.</p>
+<p>I was curious. How close did Astra’s portraits come to what a classic GAN could generate?</p>
+<p>Once all three runs were over and the code and parameters were frozen, we ran StyleGAN2 too. We took 1,000 consecutive images from each generator and compared them with the same 5,000 real photographs. FID and KID both measure how close the two image distributions are. Lower is better in both columns.</p>
+<div class="table-scroll"><table class="neural">
+<thead>
+<tr>
+<th>1,000 images per batch</th>
+<th style="text-align: right;">FID ↓</th>
+<th style="text-align: right;">KID × 1,000 ↓</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>FFHQ, mean of five batches</td>
+<td style="text-align: right;">23.40</td>
+<td style="text-align: right;">0.01</td>
+</tr>
+<tr>
+<td>StyleGAN2</td>
+<td style="text-align: right;"><strong>24.95</strong></td>
+<td style="text-align: right;"><strong>0.53</strong></td>
+</tr>
+<tr>
+<td>Astra first</td>
+<td style="text-align: right;">34.98</td>
+<td style="text-align: right;">5.64</td>
+</tr>
+<tr>
+<td>Astra last</td>
+<td style="text-align: right;"><strong>27.11</strong></td>
+<td style="text-align: right;"><strong>3.67</strong></td>
+</tr>
+<tr>
+<td>Astra last, shuffled</td>
+<td style="text-align: right;">33.16</td>
+<td style="text-align: right;">7.45</td>
+</tr>
+<tr>
+<td>Gemini first</td>
+<td style="text-align: right;">145.97</td>
+<td style="text-align: right;">119.52</td>
+</tr>
+<tr>
+<td>Gemini last</td>
+<td style="text-align: right;">150.32</td>
+<td style="text-align: right;">136.75</td>
+</tr>
+<tr>
+<td>Claude first</td>
+<td style="text-align: right;">151.10</td>
+<td style="text-align: right;">131.90</td>
+</tr>
+<tr>
+<td>Claude Q4</td>
+<td style="text-align: right;">173.51</td>
+<td style="text-align: right;">161.15</td>
+</tr>
+<tr>
+<td>PPCA, rank-256 approximation</td>
+<td style="text-align: right;">260.59</td>
+<td style="text-align: right;">265.89</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Just 2.17 FID points separated Astra and StyleGAN2.</strong> That was a much smaller gap than I’d expected. At this sample size, though, even two batches of real photographs scored 23.40 on average. And there’s a much clearer gap on KID. <a href="#baselines">I’ll come back to how to read this table.</a></p>
+<h2 id="idea">Setup</h2>
+<p>NVIDIA’s <a href="https://github.com/NVlabs/ffhq-dataset">Flickr-Faces-HQ (FFHQ)</a> includes 70,000 aligned face photographs and a <span class="unit">128 × 128</span> color thumbnail for each. I took the first 60,000 official thumbnails, <code>00000.png</code> through <code>59999.png</code>.</p>
+<p>I set up three independent working directories. Each got <code>data/train/</code> and a byte-identical <a href="TASK.md">TASK.md</a> (<a href="task-en.md">English translation</a>). My settings were Gemini Carbon-high, GPT-6.3-Astra Max and Claude Opus 5.6 Max.</p>
+<p>I borrowed the structure of the prompt almost verbatim from Jiayi’s <strong>ImageNet 6.2 Astra · 59.3%</strong> run. He used a <a href="https://trinkle23897.github.io/beating-neural-nets/prompts/imagenet/6.2/prompt.txt">short prompt</a> with the detailed rules in <a href="https://trinkle23897.github.io/beating-neural-nets/prompts/imagenet/6.2/task.md">task.md</a>. I sent the same prompt to all three models. Here it is in English.</p>
+<blockquote>
+<p>Write a generator of face photographs from scratch. I’d like a random batch of new photos to look as real and as varied as a random batch drawn from the data.</p>
+<p>No neural networks or gradient-based optimization. Choose your own method. Run experiments, keep improving it, then pick a version to submit. Read TASK.md first.</p>
+</blockquote>
+<p>The developers could inspect their own samples, fit parameters to the data and design their own evaluations. Neural networks, pretrained models and gradient-based optimization were off limits during fitting, sampling and automated evaluation. No browsing, reading other projects or calling other models. The generator couldn’t read the dataset at runtime or return a training photo unchanged, lightly edited or reconstructed from an encoding.</p>
+<p>I didn’t specify a score to optimize. I also left the size of the parameter files unrestricted. Both choices would turn out to be interesting.</p>
+<p>I asked each developer to keep two programs, the first one that could produce an image and the one it finally picked. Each had to run when copied to an empty directory with its own parameters. The full task is linked at the end.</p>
+<p>The opening picture showed where the three programs ended up. Here’s what they drew the first time they worked.</p>
+<figure>
+<a href="assets/first.png"><picture><source media="(max-width: 620px)" srcset="assets/first-small.png" width="793" height="546"><img width="883" height="396" src="assets/first.png" alt="The first working versions. Six consecutive images per row, starting with the same seed as in the opening figure. A seed doesn’t designate the same person across programs." /></picture></a>
+<figcaption aria-hidden="true">The first working versions. Six consecutive images per row, starting with the same seed as in the opening figure. A seed doesn’t designate the same person across programs.</figcaption>
+</figure>
+<p>Gemini and Claude had exactly the same first thought. Flatten each photograph into a vector of 49,152 numbers, do PCA, draw Gaussian coefficients and turn it back into an image. Gemini fitted 256 directions to 12,000 photos. Claude fitted 512 to 55,000. Astra was already cutting up photographs.</p>
+<p><a href="#samples">All six batches and the reproduction instructions</a> are at the end. I did the code review, reruns and ablations with Codex after the three runs were over.</p>
+<h2 id="gemini">Gemini</h2>
+<p>I took the program Gemini finally handed in and asked it for 64 portraits in a row.</p>
+<figure>
+<a href="assets/gemini-final.png"><img width="1038" height="1038" src="assets/gemini-final.png" alt="The first 64 images from Gemini’s final program, starting from a fresh seed after development ended." /></a>
+<figcaption aria-hidden="true">The first 64 images from Gemini’s final program, starting from a fresh seed after development ended.</figcaption>
+</figure>
+<p>Three things struck me.</p>
+<p><strong>First, it really does know what a face looks like.</strong> Age, expression, the turn of a head, skin tone, glasses, bangs, beards, which side the light is coming from. All of these vary quite a bit. When it draws a baby, the proportions of the whole face change.</p>
+<p><strong>Second, it has a remarkably consistent painting style.</strong> A lot of these look like heavily retouched portraits, somewhere between a photograph and an oil painting. Even as thumbnails I think I’d recognize them as the work of the same generator.</p>
+<p><strong>Third, there’s an extraordinary difference between the center of the face and the world around it.</strong> Some of the eyes, eyebrows and lips are quite sharp. Hair, ears, necks, shoulders and backgrounds all seem to run together. Many of these people look as though they’ve just emerged from a cloud of colored mist.</p>
+<p>Now look at the real photographs.</p>
+<figure>
+<a href="assets/ffhq-64.png"><img width="1024" height="1024" src="assets/ffhq-64.png" alt="A sheet of 64 real FFHQ images that Gemini saved for comparison during the experiment." /></a>
+<figcaption aria-hidden="true">A sheet of 64 real FFHQ images that Gemini saved for comparison during the experiment.</figcaption>
+</figure>
+<p>FFHQ is full of surprises. Microphones, hands, hats, earrings, writing on clothes, somebody else’s face getting into the picture, complicated shadows, odd expressions.</p>
+<p>Most of these things have disappeared from Gemini’s world.</p>
+<p>Take the sixth picture in the third row. Look at the face alone and it’s hard to tell what the person is doing. Put the spoon back and the expression makes perfect sense.</p>
+<p>I think Gemini has learned a pretty good approximation to <strong>the distribution of what faces look like</strong>. It has learned much less about the world that makes its way into a portrait.</p>
+<p id="model">If I had to give this algorithm a fairly precise name, I’d call it</p>
+<blockquote>
+<p><strong>A mixture of deformable appearance models with conditional local residuals.</strong></p>
+</blockquote>
+<p>Here’s the whole process. We instrumented a copy of the <a href="code/gemini/final/generate.py">generator</a> and saved the intermediate arrays.</p>
+<figure>
+<a href="assets/gemini-en.png"><img width="926" height="824" src="assets/gemini-en.png" alt="The first six of the 64 faces above. Column one draws the scene. Columns two through four draw the head. They meet in column five. Click any figure to see it at full size." /></a>
+<figcaption aria-hidden="true">The first six of the 64 faces above. Column one draws the scene. Columns two through four draw the head. They meet in column five. Click any figure to see it at full size.</figcaption>
+</figure>
+<p>From left to right we have</p>
+<ol type="1">
+<li>A low-resolution image of the whole scene.</li>
+<li>The average face of the chosen group.</li>
+<li>Continuous variations in appearance added to the average.</li>
+<li>Local detail, pupils and catchlights.</li>
+<li>The head, warped and blended into the scene.</li>
+<li>Sharpening.</li>
+<li>Random texture and the final result.</li>
+</ol>
+<p>I’d like you to look particularly closely at the second column.</p>
+<p><strong>Before we’ve sampled a single continuous variation in appearance, these averages already look remarkably like people.</strong></p>
+<p>That may seem obvious, but it’s the key to understanding the program.</p>
+<h3 id="eigenfaces">Eigenfaces</h3>
+<p>The whole first generator takes 43 lines. The representation goes back to Turk and Pentland’s 1991 paper <a href="https://www2.compute.dtu.dk/courses/02502/docs/Eigenfaces1991.pdf#page=4">Eigenfaces for Recognition</a>. They used these directions to recognize people. Gemini wanted to invent some.</p>
+<p><a href="code/gemini/fit_v1_pca.py">Fitting code</a> · <a href="code/gemini/first/generate.py">Sampling code</a></p>
+<p>Gemini chose 12,000 photographs at random from the 60,000 and flattened each into a vector <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>x</mi><mi>i</mi></msub><annotation encoding="application/x-tex">x_i</annotation></semantics></math> of 49,152 numbers. It averaged each pixel to get a mean face <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>μ</mi><annotation encoding="application/x-tex">\mu</annotation></semantics></math>, then subtracted that face from every photograph. That step is called centering.</p>
+<p>Now that we have an average face, which way do we go?</p>
+<p>That’s the question principal component analysis (PCA) answers. Project every photograph’s deviation from the mean onto the same unit vector. Which direction gives the largest variance across the 12,000 projections? Call it <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>v</mi><mn>1</mn></msub><annotation encoding="application/x-tex">v_1</annotation></semantics></math>. Look for the largest variance again, this time among directions perpendicular to <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>v</mi><mn>1</mn></msub><annotation encoding="application/x-tex">v_1</annotation></semantics></math>. That gives you <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>v</mi><mn>2</mn></msub><annotation encoding="application/x-tex">v_2</annotation></semantics></math>. And so on.</p>
+<p>Stack the centered vectors <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>x</mi><mi>i</mi></msub><mo>−</mo><mi>μ</mi></mrow><annotation encoding="application/x-tex">x_i-\mu</annotation></semantics></math> as rows of a matrix <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>X</mi><annotation encoding="application/x-tex">X</annotation></semantics></math>. The directions are eigenvectors of the sample covariance matrix.</p>
+<div class="equation"><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>C</mi><mo>=</mo><mfrac><mrow><msup><mi>X</mi><mi>⊤</mi></msup><mi>X</mi></mrow><mrow><mn>12000</mn><mo>−</mo><mn>1</mn></mrow></mfrac><mo>,</mo><mspace width="2.0em"></mspace><mi>C</mi><msub><mi>v</mi><mi>k</mi></msub><mo>=</mo><msub><mi>λ</mi><mi>k</mi></msub><msub><mi>v</mi><mi>k</mi></msub><mi>.</mi></mrow><annotation encoding="application/x-tex">
+C=\frac{X^\top X}{12000-1},\qquad C v_k=\lambda_k v_k.
+</annotation></semantics></math></div>
+<p>Gemini never builds that 49,152 by 49,152 matrix. It runs a randomized SVD on <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>X</mi><annotation encoding="application/x-tex">X</annotation></semantics></math> to approximate the leading 256 right singular vectors. The standard deviation of the projections onto direction <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>k</mi><annotation encoding="application/x-tex">k</annotation></semantics></math> is <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msqrt><msub><mi>λ</mi><mi>k</mi></msub></msqrt><annotation encoding="application/x-tex">\sqrt{\lambda_k}</annotation></semantics></math>. The program multiplies <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>v</mi><mi>k</mi></msub><annotation encoding="application/x-tex">v_k</annotation></semantics></math> by that number and stores the result as an array the size of a photograph.</p>
+<p>I took the first three arrays out of the model file. What happens to the mean face if we move in just one direction?</p>
+<figure>
+<a href="assets/pca.png"><img width="716" height="432" src="assets/pca.png" alt="One coefficient per row, set to −2, −1, 0, 1 and 2 from left to right. The other 255 stay at zero. The middle column is the same mean face each time." /></a>
+<figcaption aria-hidden="true">One coefficient per row, set to −2, −1, 0, 1 and 2 from left to right. The other 255 stay at zero. The middle column is the same mean face each time.</figcaption>
+</figure>
+<p>The most conspicuous change in the first row is outside the face. The background goes from light to dark and the face keeps smiling. In the third row, one side of the picture is brighter than the other. Travel to the opposite end and the light switches sides.</p>
+<p>That’s where PCA leaves us. <strong>Gemini still had to decide how far the generator should travel in each of those 256 directions.</strong></p>
+<p>PCA gives us scores that are uncorrelated in the sample. They can still depend on one another, and their distributions needn’t be Gaussian. Gemini draws an independent standard Gaussian for each direction, clips it to <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false" form="prefix">[</mo><mi>−</mi><mn>3.2</mn><mo>,</mo><mn>3.2</mn><mo stretchy="false" form="postfix">]</mo></mrow><annotation encoding="application/x-tex">[-3.2,3.2]</annotation></semantics></math>, multiplies the stored array by that coefficient and adds everything back to the mean face.</p>
+<div class="equation"><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>z</mi><mi>k</mi></msub><mo>=</mo><mrow><mi mathvariant="normal">clip</mi><mo>&#8289;</mo></mrow><mo stretchy="false" form="prefix">(</mo><msub><mi>ϵ</mi><mi>k</mi></msub><mo>,</mo><mi>−</mi><mn>3.2</mn><mo>,</mo><mn>3.2</mn><mo stretchy="false" form="postfix">)</mo><mo>,</mo><mspace width="2.0em"></mspace><msub><mi>ϵ</mi><mi>k</mi></msub><mo>∼</mo><mi mathvariant="script">𝒩</mi><mo stretchy="false" form="prefix">(</mo><mn>0</mn><mo>,</mo><mn>1</mn><mo stretchy="false" form="postfix">)</mo><mo>,</mo></mrow><annotation encoding="application/x-tex">
+z_k=\operatorname{clip}(\epsilon_k,-3.2,3.2),
+\qquad \epsilon_k\sim\mathcal N(0,1),
+</annotation></semantics></math></div>
+<div class="equation"><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>x</mi><mo>=</mo><mi>μ</mi><mo>+</mo><munderover><mo>∑</mo><mrow><mi>k</mi><mo>=</mo><mn>1</mn></mrow><mn>256</mn></munderover><msqrt><msub><mi>λ</mi><mi>k</mi></msub></msqrt><msub><mi>v</mi><mi>k</mi></msub><msub><mi>z</mi><mi>k</mi></msub><mi>.</mi></mrow><annotation encoding="application/x-tex">
+x=\mu+\sum_{k=1}^{256}\sqrt{\lambda_k}v_kz_k.
+</annotation></semantics></math></div>
+<p>Round the pixel values and clip to the RGB range. That gives us a low-rank generator with clipped Gaussian coefficients.</p>
+<p>The first line of the fitting code calls this probabilistic PCA. That made me curious. Classical probabilistic PCA (PPCA) includes an independent observation noise term. Gemini left it out. What exactly did it leave out?</p>
+<p>I went back and <a href="gemini-sanity.json">computed one number</a>.</p>
+<p><strong>Those 256 principal components already account for about 89.66% of the total pixel variance in the fitting sample.</strong></p>
+<p>What about the other 10.34%?</p>
+<p>After the experiment we took the same 12,000 photographs and Gemini’s 256 directions and built an approximate PPCA model using <a href="https://www.microsoft.com/en-us/research/wp-content/uploads/2016/02/bishop-ppca-jrss.pdf">Tipping and Bishop’s 1999 formula</a>. It summarizes the variances along the discarded 48,896 directions with a single number, scales down the leading 256 directions a little, then adds independent Gaussian noise to every color channel of every pixel.</p>
+<p>The estimated noise standard deviation was <strong>20.87</strong>. The entire pixel range is 0 to 255.</p>
+<figure>
+<a href="assets/ppca.png"><img width="903" height="261" src="assets/ppca.png" alt="Gemini’s first attempt above and our PPCA comparison below. Each column starts with the same Gaussian draws. The top row clips them at ±3.2. The bottom row rescales the directions, keeps the full draws and adds noise." /></a>
+<figcaption aria-hidden="true">Gemini’s first attempt above and our PPCA comparison below. Each column starts with the same Gaussian draws. The top row clips them at ±3.2. The bottom row rescales the directions, keeps the full draws and adds noise.</figcaption>
+</figure>
+<p>We got the variance back. It came back as colored static.</p>
+<p>A strand of hair runs across a dozen pixels. Those pixels have to agree to go dark together. Rolling a die separately for each pixel is a terrible way of drawing a hair.</p>
+<p>Back to Gemini. It had been trying to make those ghosts in the top row look more like people.</p>
+<figure>
+<a href="assets/gemini-early.png"><img width="851" height="394" src="assets/gemini-early.png" alt="Gemini’s own previews of v1, v2 and v3. I took the first six images from each sheet. People in different rows don’t correspond." /></a>
+<figcaption aria-hidden="true">Gemini’s own previews of v1, v2 and v3. I took the first six images from each sheet. People in different rows don’t correspond.</figcaption>
+</figure>
+<p>That alone is a pretty good experiment in generative modeling. There’s an enormous distance between explaining most of the variance and learning the distribution of photographs.</p>
+<p>Why?</p>
+<p>Imagine two people with an eye at <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>x</mi><mo>=</mo><mn>40</mn></mrow><annotation encoding="application/x-tex">x=40</annotation></semantics></math> and <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>x</mi><mo>=</mo><mn>45</mn></mrow><annotation encoding="application/x-tex">x=45</annotation></semantics></math> respectively. Average their pixels and you might get two translucent eyes. What you’d like to average is the position of the eye, and the appearance of each eye in its own local coordinates.</p>
+<p id="registration">Gemini’s first idea was simple. <strong>Average fewer people.</strong></p>
+<p>Version two divided the 60,000 photographs into 251 groups. It computed a mean face and learned 48 directions in each group. In the second row, the second person has turned quite far to one side. The last person is wearing glasses. I find it hard to imagine drawing a pair of glasses like those out of the gray smudge in row one.</p>
+<p>How far this takes you depends on what you mean by two photographs being similar.</p>
+<p>I didn’t appreciate how specific Gemini’s answer was until I read the final fitting code. First it separates brightness from color by converting RGB to YCbCr. Then it builds a 5,568-dimensional feature vector by hand.</p>
+<ul>
+<li>The YCbCr image at <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>32</mn><mo>×</mo><mn>32</mn></mrow><annotation encoding="application/x-tex">32\times32</annotation></semantics></math>.</li>
+<li>Absolute horizontal and vertical differences in brightness, computed at <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>128</mn><mo>×</mo><mn>128</mn></mrow><annotation encoding="application/x-tex">128\times128</annotation></semantics></math> and pooled down to <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>16</mn><mo>×</mo><mn>16</mn></mrow><annotation encoding="application/x-tex">16\times16</annotation></semantics></math>.</li>
+<li>Signed horizontal and vertical differences on the <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>32</mn><mo>×</mo><mn>32</mn></mrow><annotation encoding="application/x-tex">32\times32</annotation></semantics></math> image.</li>
+</ul>
+<p>It cares a great deal where a difference occurs. Eyes, mouth, forehead and the oval of the face get large weights. Background gets very little. Full-resolution gradients get an extra boost just where a pair of glasses might sit.</p>
+<p>It fits PCA to those features on 12,000 photographs, keeps 104 dimensions and runs K-means on all 60,000. It asks for 330 clusters. After dropping small ones and reassigning their members, it has <strong>320 large groups</strong>.</p>
+<p>Nobody labeled a group “sunglasses,” “babies” or “bangs.” Gemini designed a measure of similarity under which things like that have a good chance of ending up together.</p>
+<p>FFHQ has already been aligned once. Why align the pictures again? Pick out a group of people all showing their teeth when they smile. The teeth will still sit at slightly different heights. Average them and you tend to get a white arc.</p>
+<p>Starting in v3, Gemini did dense optical flow within each group. It wrote its own <a href="code/gemini/align_dataset.py">multiscale Lucas–Kanade solver</a>. You don’t need to locate the eyes. Find the mean face and move each photograph a little closer to it. Compute the mean again. This time it’s a little sharper and you can use it to get a better alignment.</p>
+<p>Repeat at <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>16</mn><mo>→</mo><mn>32</mn><mo>→</mo><mn>64</mn></mrow><annotation encoding="application/x-tex">16\to32\to64</annotation></semantics></math>. Each photograph now comes with a displacement field recording how far each point moved.</p>
+<figure>
+<a href="assets/alignment-en.png"><img width="1038" height="1208" src="assets/alignment-en.png" alt="Using the same group members from the final alignment cache. The first three columns are the raw mean, the aligned mean and the sharpened mean actually stored. The last two show appearance variation and the final output." /></a>
+<figcaption aria-hidden="true">Using the same group members from the final alignment cache. The first three columns are the raw mean, the aligned mean and the sharpened mean actually stored. The last two show appearance variation and the final output.</figcaption>
+</figure>
+<p>The step I find most interesting here is the one from column one to column two. Exactly the same people went into both averages. Cover up the last three columns and just look at those two.</p>
+<p>Now go back to v3. The features are there, but the pictures look washed out. At this point Gemini drew an aligned face and a displacement field, filled in the eyes and mouth given the face, warped the result, then drew a scene given the head. It suspected in its notes that each successive conditional prediction was costing it a little more contrast.</p>
+<p>So it set the whole thing aside and tried something else.</p>
+<p id="mosaic">Version four drew a <span class="unit">16 × 16</span> thumbnail, then enlarged it in stages using Haar wavelets. At each step it filled in finer variations in brightness over small patches. Claude would later take this idea much further.</p>
+<p>Gemini had been comparing the power spectra of its samples and real photos, roughly how much texture of each size they contained. Its power spectrum error dropped from 1.2475 in v3 to <strong>0.1933</strong> in v4. Even the version it eventually submitted, v13, scored 0.2997.</p>
+<p>The top row is v4.</p>
+<figure>
+<a href="assets/haar.png"><img width="851" height="261" src="assets/haar.png" alt="The first six images from each of two archived Gemini runs. The top row is the wavelet model, v4. The next version, v5a, is below it. People in the two rows don’t correspond." /></a>
+<figcaption aria-hidden="true">The first six images from each of two archived Gemini runs. The top row is the wavelet model, v4. The next version, v5a, is below it. People in the two rows don’t correspond.</figcaption>
+</figure>
+<p>On this measure v4 wins. It even beats v13 on another measure of local patch distributions. I have to stare at that first row for a while to make out the faces. <a href="gemini-archive.csv">Original measurements</a></p>
+<p>This may be my favorite failure. A program can know quite accurately how many fine lines a photograph ought to contain and have very little idea what those lines ought to outline.</p>
+<p>Right below it is the very next attempt, v5a. The spectral error went back up to 0.8012.</p>
+<h3 id="coupling">Faces and Scenes</h3>
+<p>Between these two rows, Gemini made what I think was its cleverest change. It went back to the aligned faces from version three. <strong>If the face and the scene came from the same photograph, why not generate them together?</strong></p>
+<p>In v5a, each training photograph contributed three things.</p>
+<ul>
+<li>An aligned image of the head.</li>
+<li>The whole photograph before alignment, shrunk to <span class="unit">32 × 32</span>. <strong>There’s a face in this one too.</strong></li>
+<li>The displacement field used for alignment.</li>
+</ul>
+<p>Concatenate the three into one long vector and run PCA. Now a single direction can change all three. If the cheek on the left gets darker in the head image, the same spot in the scene can get darker with it. The first version learned which pixels change together. Now it could learn how the features move with them.</p>
+<p>Modeling appearance and deformation together goes back at least to <a href="https://people.eecs.berkeley.edu/~efros/courses/AP06/Papers/cootes-eccv-98.pdf">Active Appearance Models</a> in 1998. Gemini estimated the deformation by dense registration and included the whole scene in the statistical model.</p>
+<p>By the last version it was subdividing those 320 groups according to the scene, background and hair color. That’s where the 699 average faces came from.</p>
+<p>Reconstructing the assignments from the fitting code and cached alignments gave us <strong>699 groups containing 54,691 photos</strong> in the main model, with 50 to 212 per group and a median of 75. What happened to the other five thousand or so? In larger groups the code ranks the aligned faces by distance from the pixelwise median and keeps roughly the closest 91%. The hardest faces for a group to represent are the first ones it drops.</p>
+<p>Remember the spoon? In the notes for v6 Gemini reports, with some satisfaction, that rejecting occlusions got rid of the smudges left by microphones and hands. I can see the problem. A microphone in front of someone’s mouth is a nuisance when you’re averaging mouths. Now go back to the fourth photograph in the fifth row of real faces. There really is a microphone there.</p>
+<p>The final program still drops outliers by distance. We’d have to look at the rejected photographs themselves to know just what was lost.</p>
+<p>To sample, pick a group <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>k</mi><annotation encoding="application/x-tex">k</annotation></semantics></math> in proportion to its size. Draw 40 independent standard Gaussian numbers and clip each to <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false" form="prefix">[</mo><mi>−</mi><mn>3</mn><mo>,</mo><mn>3</mn><mo stretchy="false" form="postfix">]</mo></mrow><annotation encoding="application/x-tex">[-3,3]</annotation></semantics></math>. Absorb the resolution changes and gains into the matrices and the main part of the model looks like this.</p>
+<div class="equation"><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mtable><mtr><mtd columnalign="right" style="text-align: right; padding-right: 0"><mi>H</mi></mtd><mtd columnalign="left" style="text-align: left; padding-left: 0"><mo>=</mo><msub><mi>μ</mi><mrow><mi>h</mi><mo>,</mo><mi>k</mi></mrow></msub><mo>+</mo><msub><mi>B</mi><mrow><mi>h</mi><mo>,</mo><mi>k</mi></mrow></msub><mi>z</mi><mo>,</mo></mtd></mtr><mtr><mtd columnalign="right" style="text-align: right; padding-right: 0"><mi>S</mi></mtd><mtd columnalign="left" style="text-align: left; padding-left: 0"><mo>=</mo><msub><mi>μ</mi><mrow><mi>s</mi><mo>,</mo><mi>k</mi></mrow></msub><mo>+</mo><msub><mi>B</mi><mrow><mi>s</mi><mo>,</mo><mi>k</mi></mrow></msub><mi>z</mi><mo>,</mo></mtd></mtr><mtr><mtd columnalign="right" style="text-align: right; padding-right: 0"><mi>U</mi></mtd><mtd columnalign="left" style="text-align: left; padding-left: 0"><mo>=</mo><msub><mi>μ</mi><mrow><mi>u</mi><mo>,</mo><mi>k</mi></mrow></msub><mo>+</mo><msub><mi>B</mi><mrow><mi>u</mi><mo>,</mo><mi>k</mi></mrow></msub><mi>z</mi><mi>.</mi></mtd></mtr></mtable><annotation encoding="application/x-tex">
+\begin{aligned}
+H &amp;= \mu_{h,k}+B_{h,k}z,\\
+S &amp;= \mu_{s,k}+B_{s,k}z,\\
+U &amp;= \mu_{u,k}+B_{u,k}z.
+\end{aligned}
+</annotation></semantics></math></div>
+<p><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>H</mi><annotation encoding="application/x-tex">H</annotation></semantics></math> is the head, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>S</mi><annotation encoding="application/x-tex">S</annotation></semantics></math> the scene and <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>U</mi><annotation encoding="application/x-tex">U</annotation></semantics></math> the deformation. My favorite detail is the <strong>same <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>z</mi><annotation encoding="application/x-tex">z</annotation></semantics></math></strong> appearing three times on the right.</p>
+<p>Suppose we replace the scene’s <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>z</mi><annotation encoding="application/x-tex">z</annotation></semantics></math> with an independent <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mi>z</mi><mo>′</mo></msup><annotation encoding="application/x-tex">z&#39;</annotation></semantics></math> and leave everything else alone. Given the group, the head and the scene each have exactly the same marginal distribution as before. What changes is the relationship between them. The within-group cross-covariance <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>B</mi><mrow><mi>h</mi><mo>,</mo><mi>k</mi></mrow></msub><mrow><mi mathvariant="normal">Cov</mi><mo>&#8289;</mo></mrow><mo stretchy="false" form="prefix">(</mo><mi>z</mi><mo stretchy="false" form="postfix">)</mo><msubsup><mi>B</mi><mrow><mi>s</mi><mo>,</mo><mi>k</mi></mrow><mi mathvariant="sans-serif">𝖳</mi></msubsup></mrow><annotation encoding="application/x-tex">B_{h,k}\operatorname{Cov}(z)B_{s,k}^{\mathsf T}</annotation></semantics></math> goes to zero.</p>
+<p>We can see what breaking that dependence does.</p>
+<figure>
+<a href="assets/join-en.png"><img width="527" height="429" src="assets/join-en.png" alt="The left pair uses the original z. The right pair borrows the next sample’s z for the scene alone. The head, deformation, local details and final noise stay fixed." /></a>
+<figcaption aria-hidden="true">The left pair uses the original z. The right pair borrows the next sample’s z for the scene alone. The head, deformation, local details and final noise stay fixed.</figcaption>
+</figure>
+<p>Look at the bright rim that appears on the right side of the first face. The face in the low-resolution scene needs to get dark in the same places as the one that goes on top of it.</p>
+<p>We repeated this for 256 images. Just before blending, we compared the brightness of the low-pass head and the scene where the head mask was between 0.25 and 0.75. We took the mean squared difference within each image, averaged over images, then took the square root.</p>
+<div class="table-scroll"><table class="join">
+<thead>
+<tr>
+<th>How we generated the scene</th>
+<th style="text-align: right;">RMSE in the overlap</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Shared <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>z</mi><annotation encoding="application/x-tex">z</annotation></semantics></math></td>
+<td style="text-align: right;">11.68</td>
+</tr>
+<tr>
+<td>Group mean alone</td>
+<td style="text-align: right;">40.22</td>
+</tr>
+<tr>
+<td>Next sample’s <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>z</mi><annotation encoding="application/x-tex">z</annotation></semantics></math></td>
+<td style="text-align: right;">58.69</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>The shared draw beat the shuffled draw on all 256 images.</strong> This measures agreement between the two branches before blending. The gap might be harder to see if you only looked for seams in the final images. <a href="gemini-join.csv">Per-image measurements</a></p>
+<p>The line that actually does the blending turned out to be much simpler than it looked. Call the warped head <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>F</mi><annotation encoding="application/x-tex">F</annotation></semantics></math>, its low-pass version <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>L</mi><annotation encoding="application/x-tex">L</annotation></semantics></math> and the mask <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>w</mi><annotation encoding="application/x-tex">w</annotation></semantics></math>. The code blends the low frequencies and adds the high frequencies of the head back in.</p>
+<div class="equation"><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>w</mi><mi>L</mi><mo>+</mo><mo stretchy="false" form="prefix">(</mo><mn>1</mn><mo>−</mo><mi>w</mi><mo stretchy="false" form="postfix">)</mo><mi>S</mi><mo>+</mo><mi>w</mi><mo stretchy="false" form="prefix">(</mo><mi>F</mi><mo>−</mo><mi>L</mi><mo stretchy="false" form="postfix">)</mo><mo>=</mo><mi>w</mi><mi>F</mi><mo>+</mo><mo stretchy="false" form="prefix">(</mo><mn>1</mn><mo>−</mo><mi>w</mi><mo stretchy="false" form="postfix">)</mo><mi>S</mi><mi>.</mi></mrow><annotation encoding="application/x-tex">
+wL+(1-w)S+w(F-L)=wF+(1-w)S.
+</annotation></semantics></math></div>
+<p><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>L</mi><annotation encoding="application/x-tex">L</annotation></semantics></math> cancels. We compared the two expressions pixel by pixel. The largest absolute difference across 256 images was about <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>3</mn><mo>×</mo><msup><mn>10</mn><mrow><mi>−</mi><mn>5</mn></mrow></msup></mrow><annotation encoding="application/x-tex">3\times10^{-5}</annotation></semantics></math> on a scale of 0 to 255. Much of the work was done by the time the two images reached this line.</p>
+<p id="glints">Sometimes the experiment log and the photographs give you quite different impressions.</p>
+<p>Gemini was pleased with v7. It had built specialist models for detail around the eyes, mouth and hair, then sharpened the result. Mean facial gradient strength was up to 91% of the real thing. Looking at the outputs alongside their nearest real neighbors, it spotted white scratches on people’s cheeks.</p>
+<p>It came up with an explanation I rather like.</p>
+<p>Imagine one dark hair hanging down across a forehead. Against the skin, it leaves a narrow negative residual.</p>
+<p>Suppose PCA picks up that direction. Draw a coefficient from a zero-mean Gaussian. Half the time the sign will be negative.</p>
+<p>There’s your white scratch.</p>
+<figure>
+<a href="assets/gemini-scratches.png"><img width="851" height="394" src="assets/gemini-scratches.png" alt="Gemini saved three stages of each v7 draw. The main model alone in v7a, local residuals added in v7b, sharpening and texture in v7c. Follow a single sample down each column." /></a>
+<figcaption aria-hidden="true">Gemini saved three stages of each v7 draw. The main model alone in v7a, local residuals added in v7b, sharpening and texture in v7c. Follow a single sample down each column.</figcaption>
+</figure>
+<p>Look at the cheek in column one. Then look at the baby in column five. The skin looks like a cracked glaze. I like the hypothesis, but I can already make out faint lines in the first row, before the local residuals go in. By row three you can trace every one of them. These images alone can’t pin the scratches on a particular module or tell us whether any one of them started life as a hair.</p>
+<p>In v8 Gemini took a different approach. Group similar eyes and estimate the detail they tend to have in common. A shadow below the lower eyelid, say. Next time an eye like that comes along, put the shadow back. This time both weights used to mix details have to be positive.</p>
+<figure>
+<a href="assets/gemini-late.png"><img width="851" height="527" src="assets/gemini-late.png" alt="The top three rows follow the same draws through v8. The new base model in v8a, nonnegative prototypes and eye treatment in v8b, finishing touches in v8c. The last row is a separate run of v13, the selected version." /></a>
+<figcaption aria-hidden="true">The top three rows follow the same draws through v8. The new base model in v8a, nonnegative prototypes and eye treatment in v8b, finishing touches in v8c. The last row is a separate run of v13, the selected version.</figcaption>
+</figure>
+<p>The first row already looks much softer. Gemini had also changed its grouping features and applied different amounts of low-pass filtering to different directions of variation. That made me wonder how much difference the new prototypes actually made. Let’s see what went into the final program first.</p>
+<p>For the eyes, Gemini estimated a set of high-frequency residual prototypes from many aligned photographs. Given a rough image of the eyes, it computes how well the low-frequency appearance fits each prototype’s group. It samples twice from the resulting distribution, gives the first draw a random weight between 68% and 92% and adds back the high frequencies of the blend.</p>
+<p>We caught a small error in the experiment log here. Gemini reported 420 prototypes for eyes and brows, 420 for the nose and mouth, and 340 for hair. Those were the numbers passed to the clustering routine. It drops clusters with too few members and reassigns their photos. In the <a href="gemini_arrays.csv">array inventory for <code>params.npz</code></a>, the three tables have <strong>241, 237 and 194</strong> rows.</p>
+<p>Then there’s a function called <code>add_binocular_catchlights</code>.</p>
+<p>It draws a <span class="unit">13 × 15</span> rectangle around each expected eye position and finds the darkest point inside. If both minima are below 78 and at least 25 darker than their surroundings, the program treats them as pupils. It compares the brightness on either side of the face, chooses an offset and puts a small white spot at the same offset in both eyes. The Gaussian has a standard deviation of <strong>0.72 pixels</strong>.</p>
+<figure>
+<a href="assets/eyes.png"><img width="927" height="157" src="assets/eyes.png" alt="After the run we drew the same eyes again with the random numbers held fixed. The highlights are off in the top row and on in the bottom row." /></a>
+<figcaption aria-hidden="true">After the run we drew the same eyes again with the random numbers held fixed. The highlights are off in the top row and on in the bottom row.</figcaption>
+</figure>
+<p>The rule fired in 235 of 256 images. Look back at the enlarged eyes. The change is clear in the first pair. In the third, the eyes are lost in the shadow of the hair. The program puts two little dots there anyway.</p>
+<p>I like those few lines of code. The program finds a pupil by looking for the darkest point in a fixed rectangle and checking if it’s dark enough. A crude rule, applied at just the right moment. The eyes are still exactly where the alignment procedure put them. The head hasn’t had a chance to tilt yet.</p>
+<p>I never told Gemini to put reflections in the eyes. The parameters encode what a group of eyes tends to look like in this dataset. The source code also makes an explicit assumption about eyeballs and light. I can’t tell from the final program how much of that assumption, or the choice of 0.72, came from pretraining and how much came from looking at its own samples.</p>
+<h3 id="families">699 Average Faces</h3>
+<p>I held the group number fixed and drew the continuous variables, prototypes and textures independently several times. For comparison I also drew two random training photographs that went into fitting that group.</p>
+<figure>
+<a href="assets/families-en.png"><img width="984" height="824" src="assets/families-en.png" alt="One group per row. Two examples of its training photographs, the stored mean and four independent samples. The mean uses the whole group." /></a>
+<figcaption aria-hidden="true">One group per row. Two examples of its training photographs, the stored mean and four independent samples. The mean uses the whole group.</figcaption>
+</figure>
+<p>In group 682, the two people on the left both smile with their teeth showing. On the right I think the eyebrows resemble one another even more than the smiles do.</p>
+<p>Group 626 acquired a remarkably stable pair of sunglasses without anyone ever labeling a pair.</p>
+<p>The two actual photographs in group 298 look quite different to me. The four people on the right seem to have a family resemblance.</p>
+<p>That raised a very specific question.</p>
+<p><strong>Once I’ve fixed the group, how much variation in the fine detail is left?</strong></p>
+<p>I made 256 matched comparisons. For each I drew two samples from the same group and took two real training photographs from it. I subtracted a Gaussian blur from the brightness image in the middle of the face.</p>
+<div class="equation"><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>H</mi><mo stretchy="false" form="prefix">(</mo><mi>I</mi><mo stretchy="false" form="postfix">)</mo><mo>=</mo><mi>I</mi><mo>−</mo><msub><mi>G</mi><mn>1.25</mn></msub><mo>*</mo><mi>I</mi><mi>.</mi></mrow><annotation encoding="application/x-tex">
+H(I)=I-G_{1.25}*I.
+</annotation></semantics></math></div>
+<p>Subtract the two <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>H</mi><annotation encoding="application/x-tex">H</annotation></semantics></math> images, square each pixel difference and average. Both images vary, so divide by two before taking the square root. This estimates the typical variation of fine detail within a group, on a brightness scale of 0 to 255.</p>
+<div class="table-scroll"><table class="variation">
+<thead>
+<tr>
+<th>Stage</th>
+<th style="text-align: right;">Within-group RMS</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Real photographs, original coordinates</td>
+<td style="text-align: right;">10.85</td>
+</tr>
+<tr>
+<td>Real photographs after optical flow alignment</td>
+<td style="text-align: right;">9.56</td>
+</tr>
+<tr>
+<td>Generated aligned head, main model alone</td>
+<td style="text-align: right;"><strong>1.65</strong></td>
+</tr>
+<tr>
+<td>With the three local prototypes</td>
+<td style="text-align: right;">2.06</td>
+</tr>
+<tr>
+<td>With pupils and catchlights</td>
+<td style="text-align: right;">2.16</td>
+</tr>
+<tr>
+<td>After warping and blending into the scene</td>
+<td style="text-align: right;">4.07</td>
+</tr>
+<tr>
+<td>Final output</td>
+<td style="text-align: right;">7.93</td>
+</tr>
+</tbody>
+</table></div>
+<p><a href="gemini-variation.json">Full measurements</a></p>
+<p>This is one of my favorite findings of the experiment.</p>
+<p>In the aligned coordinates real photos differ a lot in the details. There’s remarkably little individual variation in the generated details there.</p>
+<p>Warping moves existing edges around. Sharpening amplifies them. Random texture adds still more high-frequency energy. All three make the pixels of the pictures differ more.</p>
+<p>They needn’t give you any new shapes of teeth, new eyelashes, new designs of eyeglasses or new arrangements of hair.</p>
+<p>That gives us two kinds of diversity to think about. One is variation in the numbers in the images. The other is variation in what the images depict. This program gives us an unusually clean setting in which to study the difference.</p>
+<p id="ablate">I held the other random draws fixed and switched off one part of the final program at a time.</p>
+<figure>
+<a href="assets/components-en.png"><img width="926" height="824" src="assets/components-en.png" alt="The same random draws across a row. Each column changes just the indicated part of the final generator." /></a>
+<figcaption aria-hidden="true">The same random draws across a row. Each column changes just the indicated part of the final generator.</figcaption>
+</figure>
+<p>Reading the code, I expected the features to go blurry the moment I switched off those three sets of prototypes. In practice I had to zoom in and go back and forth.</p>
+<p>Across 256 paired images, removing the local prototypes changed the final RGB pixels by <strong>1.85</strong> RMS. Removing the warp changed them by <strong>11.77</strong>. A whole-image average is tough on a module that only touches parts of the face and hair. But even the facial gradient ratio moved only from 0.808 to 0.807 without the prototypes. Without the finishing steps it dropped to 0.636. <a href="gemini-ablation.json">Complete results</a></p>
+<p>Removing the warp changed the way the people looked. The gradient and power spectrum scores both improved slightly.</p>
+<p>I went back to that seven-column picture. While reading the program I’d been preoccupied with the pupils, the prototypes and the clever-looking frequency blend. Having finished it, the column I most want to show somebody is still the second one.</p>
+<h2 id="astra">Astra</h2>
+<figure>
+<a href="assets/astra-final.png"><img width="1038" height="1038" src="assets/astra-final.png" alt="The first 64 consecutive images from Astra’s final program after the experiment." /></a>
+<figcaption aria-hidden="true">The first 64 consecutive images from Astra’s final program after the experiment.</figcaption>
+</figure>
+<p>I was taken aback when I first saw Astra’s results. It felt as though we’d crossed an important visual threshold. And Astra had worked for just 25 minutes. Gemini had spent seven or eight hours.</p>
+<p>There’s a family style to Gemini’s pictures. After a few you get to know its skin, its eyes, its backgrounds and the way it sharpens an edge.</p>
+<p>That style is much harder to spot here. There are people in hats, people lit from behind, children, older people, dark glasses, elaborate backgrounds and odd accessories.</p>
+<p>There are some spectacular failures, too.</p>
+<ul>
+<li>The top and bottom halves of a face seem to be different ages.</li>
+<li>Color changes abruptly across a cheek or the bridge of a nose.</li>
+<li>The eyes and the mouth seem to be making different expressions.</li>
+<li>Fingers, glasses, hats and ears break off as they cross certain places in the picture.</li>
+<li>The background doesn’t join up around the hair and chin.</li>
+</ul>
+<p>What interests me most is <strong>how unlike Gemini’s mistakes these are</strong>.</p>
+<p>To understand why, it helps to see exactly where these photographs came from.</p>
+<h3 id="sources">Source Photos</h3>
+<p>I decoded every patch in the final parameter files and compared them with the 60,000 original PNGs to recover their source numbers. Then we instrumented the sampler to record the sources, registration and seams for each draw.</p>
+<figure>
+<a href="assets/astra-en.png"><img width="820" height="1016" src="assets/astra-en.png" alt="The first six results and their sources. I’ve put the full photographs back in the first three columns, oriented to match the output. Column four shows the seams. Column five shows the output." /></a>
+<figcaption aria-hidden="true">The first six results and their sources. I’ve put the full photographs back in the first three columns, oriented to match the output. Column four shows the seams. Column five shows the output.</figcaption>
+</figure>
+<p>This is the heart of the algorithm.</p>
+<p><strong>Each new photograph is largely made out of three different training photographs.</strong></p>
+<ul>
+<li>A supplies the hair, crown, temples, parts of the face contour and upper background.</li>
+<li>B supplies the eyes, brows, bridge of the nose and nearby skin.</li>
+<li>C supplies the lower nose, mouth, chin, shoulders and lower background.</li>
+</ul>
+<p>The colors show the main areas on each side of the seams. Multiscale blending makes the contribution at an individual pixel more complicated. Still, seeing those colors took some of the mystery out of Astra’s method. Across the first 256 images, the regions occupied 42.67%, 15.77% and 41.56% of the image on average.</p>
+<p>Look again at row three.</p>
+<p>The cap and the background on either side came from FFHQ 09197. The eyes under the brim came from 30861. The smile and neck came from 56363. The person who supplied the eyes had his lips pressed together.</p>
+<p>It’s quite astonishing how natural the result looks.</p>
+<p>I think Astra found a very interesting way of reading the task. Gemini’s first instinct was to look for the principal directions in which faces vary. Astra’s was to look for photographs that could be combined.</p>
+<p>One asks <strong>how faces change</strong>. The other asks <strong>which parts of photographs are interchangeable</strong>.</p>
+<p>Both questions can lead to generative models.</p>
+<p id="strips">The <a href="code/astra/first/generate.py">first version</a> took <strong>68 lines of Python</strong>.</p>
+<p>It divided 12,288 photographs into three sets of 4,096. From the first it kept a top strip, from the second a strip around the eyes and from the third the bottom. Neighboring strips overlapped by 22 rows.</p>
+<p>To make a face, pick the middle strip at random. The program has already measured brightness and color near the two joins in the original photographs. It uses those measurements to pick the best match out of the 4,096 top strips, then does the same for the bottom.</p>
+<p>The code is almost comically short.</p>
+<div class="sourceCode" id="cb1"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a>i <span class="op">=</span> rng.integers(<span class="bu">len</span>(<span class="va">self</span>.banks[<span class="dv">1</span>]))</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>j <span class="op">=</span> np.argmin(</span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>    <span class="va">self</span>.sq[<span class="dv">0</span>] <span class="op">-</span> <span class="dv">2</span> <span class="op">*</span> (<span class="va">self</span>.top[<span class="dv">0</span>] <span class="op">@</span> <span class="va">self</span>.mid[<span class="dv">0</span>, i])</span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>k <span class="op">=</span> np.argmin(</span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>    <span class="va">self</span>.sq[<span class="dv">1</span>] <span class="op">-</span> <span class="dv">2</span> <span class="op">*</span> (<span class="va">self</span>.bot[<span class="dv">0</span>] <span class="op">@</span> <span class="va">self</span>.mid[<span class="dv">1</span>, i])</span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div>
+<p>Those two <code>argmin</code> calls are nearest-neighbor searches. The descriptor <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>m</mi><annotation encoding="application/x-tex">m</annotation></semantics></math> of the middle strip is fixed. When comparing squared distances to candidates <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>t</mi><annotation encoding="application/x-tex">t</annotation></semantics></math>, every candidate gets the same <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false" form="postfix">∥</mo><mi>m</mi><msup><mo stretchy="false" form="postfix">∥</mo><mn>2</mn></msup></mrow><annotation encoding="application/x-tex">\|m\|^2</annotation></semantics></math>. All you need to compare is <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false" form="postfix">∥</mo><mi>t</mi><msup><mo stretchy="false" form="postfix">∥</mo><mn>2</mn></msup><mo>−</mo><mn>2</mn><msup><mi>t</mi><mi>⊤</mi></msup><mi>m</mi></mrow><annotation encoding="application/x-tex">\|t\|^2-2t^\top m</annotation></semantics></math>.</p>
+<p>Once the three strips are chosen, a dynamic programming routine finds a path from left to right within each 22-row overlap, steering the seam through places where the colors agree. It’s reminiscent of <a href="https://people.eecs.berkeley.edu/~efros/research/quilting/quilting.pdf">Image Quilting</a> from over two decades ago.</p>
+<figure>
+<a href="assets/astra-strips.png"><img width="851" height="261" src="assets/astra-strips.png" alt="The first six images from each of Astra’s v1 and v2 previews." /></a>
+<figcaption aria-hidden="true">The first six images from each of Astra’s v1 and v2 previews.</figcaption>
+</figure>
+<p>Fifth picture in the first row. The eyes look real. So does the beard. The child with those eyes probably has a few years to go before growing one.</p>
+<p>Each seam has a strip just 22 pixels high to worry about. Even if you could hide both joins perfectly, nobody ever had to answer the question of how old this person was.</p>
+<p>There’s another problem. Three banks of 4,096 strips would seem to give you <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mn>4096</mn><mn>3</mn></msup><annotation encoding="application/x-tex">4096^3</annotation></semantics></math> possible faces.</p>
+<p>But the moment you pick the eyes, both nearest neighbors are determined. The only other random choice is a horizontal flip. I checked the center pixels untouched by either seam. All 8,192 possibilities, reflections included, were distinct.</p>
+<p>So the number of pictures the program can actually make is exactly</p>
+<div class="equation"><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>4096</mn><mo>×</mo><mn>2</mn><mo>=</mo><mn>8192</mn></mrow><annotation encoding="application/x-tex">
+4096\times2=8192
+</annotation></semantics></math></div>
+<p>Draw 1,000 times independently and you’d expect about 941 distinct images. I got <strong>939</strong>.</p>
+<p>Astra itself got 963 distinct images out of 1,024. We can pretty much predict the number of repeats before we’ve drawn a single picture. And of the 4,096 available top strips, only about 1,846 ever win a search. On the bottom that number is about 1,820.</p>
+<p>Version two searched all 60,000 photographs and their mirror images. The little girl on the left of the second row looks good. Further along, another child has a jagged line running right across his cheek. And a long lock of hair still has a chance to change owners twice on its way down the picture.</p>
+<p id="frame">Version three changed the cut. The crown and both temples now form one frame A. Draw that frame first, then find a pair of eyes B and a lower face C for it independently. A lock of hair can make it all the way from the crown to the cheek.</p>
+<p>In v4 <strong>the eyes and the lower face became a joint choice</strong>. In v5 Astra changed the join again, allowing the patches to deform.</p>
+<p>Astra happened to leave us a wonderful comparison.</p>
+<figure>
+<a href="assets/astra-frame.png"><img width="851" height="394" src="assets/astra-frame.png" alt="The first six images in each archive. Each column keeps the same outer photograph. The entire image can flip between v3 and v4. All three source IDs and their orientations stay the same between v4 and v5." /></a>
+<figcaption aria-hidden="true">The first six images in each archive. Each column keeps the same outer photograph. The entire image can flip between v3 and v4. All three source IDs and their orientations stay the same between v4 and v5.</figcaption>
+</figure>
+<p>I thought we’d switched people in column five. Checking the numbers, I found that the ring of hair had been coming from 04432 all along. In the first row it got eyes from 37558 and a mouth from 54295. In the second the whole picture flipped, the eyes changed to 21725 and the mouth to 47075. He put on glasses, showed his teeth and seemed to change age.</p>
+<p>Now try column two. The v3 and v4 pictures are <strong>identical down to the last pixel</strong>. Same for column four if you flip it over. The changes in row three are much subtler. Yet once Astra ran its 1,024 seeds again, it couldn’t find two identical pictures. Move the same pair of eyes a little and you have a distinct image.</p>
+<p>We put the pieces back together with the corresponding code and matched the archived pictures pixel for pixel. <a href="history-astra.csv">All three sources and the checks</a></p>
+<p>I particularly like column six. The new combination leaves a spectacle frame ending in midair. One version later it’s still hanging there. Some things go wrong the moment the three photos are picked.</p>
+<h3 id="match">Patch Matching</h3>
+<p>In the final version Astra divides the 60,000 photographs into three disjoint sets of 20,000 by number. Each training photograph can contribute at most one kind of patch.</p>
+<p>Then it does something crucial.</p>
+<p><strong>Even though it saves only the pieces, it gets to see the entire original faces while it’s deciding what will go together.</strong></p>
+<p>This mattered far more than I’d expected.</p>
+<p>Imagine A is a person in a hat, turned to the side. At fit time Astra can look at the original eyes, mouth, face shape, expression and lighting, then search other photographs for similar features.</p>
+<p>When it packs up the program, it cuts the original eyes and mouth out of A.</p>
+<p>But information about the missing parts has already made its way into the table of combinations.</p>
+<p>I find that a fascinating way to move information around. Now how can it tell whether eyes from one photograph will work with a mouth from a third?</p>
+<p>For each real picture, Astra took an upper and a lower region and extracted brightness, texture and edge responses in four directions. Including reflections, that gave it two paired matrices.</p>
+<div class="equation"><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mtable><mtr><mtd columnalign="right" style="text-align: right; padding-right: 0"><mi>X</mi></mtd><mtd columnalign="left" style="text-align: left; padding-left: 0"><mo>∈</mo><msup><mi mathvariant="double-struck">ℝ</mi><mrow><mn>120000</mn><mo>×</mo><mn>1008</mn></mrow></msup><mo>,</mo></mtd></mtr><mtr><mtd columnalign="right" style="text-align: right; padding-right: 0"><mi>Y</mi></mtd><mtd columnalign="left" style="text-align: left; padding-left: 0"><mo>∈</mo><msup><mi mathvariant="double-struck">ℝ</mi><mrow><mn>120000</mn><mo>×</mo><mn>1134</mn></mrow></msup><mi>.</mi></mtd></mtr></mtable><annotation encoding="application/x-tex">
+\begin{aligned}
+X&amp;\in\mathbb R^{120000\times1008},\\
+Y&amp;\in\mathbb R^{120000\times1134}.
+\end{aligned}
+</annotation></semantics></math></div>
+<p>It ran regularized canonical correlation analysis (CCA). The basic idea is to find one projection of the top and another of the bottom that maximize</p>
+<div class="equation"><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><munder><mi mathvariant="normal">max</mi><mrow><mi>u</mi><mo>,</mo><mi>v</mi></mrow></munder><mrow><mi mathvariant="normal">Corr</mi><mo>&#8289;</mo></mrow><mo stretchy="false" form="prefix">(</mo><mi>X</mi><mi>u</mi><mo>,</mo><mi>Y</mi><mi>v</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">
+\max_{u,v}
+\operatorname{Corr}(Xu,Yv)
+</annotation></semantics></math></div>
+<p>Imagine you can only look at the eyes. You get to measure one number. I can only look at the lower face and I get to measure one number, too. We can each design our measurement however we want. When we’ve gone through all 60,000 photographs, our two columns of numbers should be as correlated as we can make them.</p>
+<p>Which way the head turns, which side the light hits, whether a smile makes the eyes crinkle. Those are some possibilities that occur to me. The program never needs to name a direction “smile.”</p>
+<p>It kept 32 directions. The fit log gives 0.915, 0.912 and 0.890 for the first three correlations. We didn’t rerun that fit.</p>
+<p>Every photograph tells the program that a particular pair of eyes once occurred alongside a particular mouth, chin and pattern of light on a face.</p>
+<p>All those pairs come for free.</p>
+<p>No age, expression, pose or identity labels required.</p>
+<p id="combos">In the last version the three banks come from disjoint sets of 20,000 photos apiece. For a given outer frame the program finds 48 candidates for the eyes and 48 for the lower face. For each of the 2,304 pairs, it scores how well the parts fit the frame and each other. It takes the best 64 for a closer look at texture and seams. Finally it keeps <strong>12 pairs</strong>, each with a probability of being drawn. Frames with no good matches get dropped.</p>
+<p>At fit time the program saves the patches and a table with 18,360 rows. When it drew our portrait in the baseball cap, the seed took it to the row for that cap. From that row it drew a pair of eyes and a lower face together.</p>
+<p>Only now does it have to join the pieces. It nudges them into place around the brows, temples and cheeks, adjusts skin tones and finds the seams. Color and lighting change gradually across a seam. Fine lines blend over a much narrower strip.</p>
+<p>For frame <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>a</mi><annotation encoding="application/x-tex">a</annotation></semantics></math> the <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>j</mi><annotation encoding="application/x-tex">j</annotation></semantics></math>th combination has a cost <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>E</mi><mrow><mi>a</mi><mi>j</mi></mrow></msub><annotation encoding="application/x-tex">E_{aj}</annotation></semantics></math>. Lower is better. Astra turns those costs into probabilities.</p>
+<div class="equation"><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msubsup><mi>q</mi><mrow><mi>a</mi><mi>j</mi></mrow><mrow><mo stretchy="false" form="prefix">(</mo><mn>0</mn><mo stretchy="false" form="postfix">)</mo></mrow></msubsup><mspace width="0.222em"></mspace><mo>∝</mo><mspace width="0.222em"></mspace><mrow><mi mathvariant="normal">exp</mi><mo>&#8289;</mo></mrow><mo stretchy="false" form="prefix">(</mo><mi>−</mi><msub><mi>E</mi><mrow><mi>a</mi><mi>j</mi></mrow></msub><mi>/</mi><mn>4200</mn><mo stretchy="false" form="postfix">)</mo><mi>.</mi></mrow><annotation encoding="application/x-tex">
+q_{aj}^{(0)}\ \propto\ \exp(-E_{aj}/4200).
+</annotation></semantics></math></div>
+<p>Some eyes go with almost anything. Add up the probabilities across 18,360 rows and those eyes keep coming up. Version nine computes an expected use count <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>f</mi><annotation encoding="application/x-tex">f</annotation></semantics></math> for each pair of eyes, multiplies its weight by <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false" form="prefix">(</mo><mi>f</mi><mo>+</mo><mn>0.22</mn><msup><mo stretchy="false" form="postfix">)</mo><mrow><mi>−</mi><mn>0.55</mn></mrow></msup></mrow><annotation encoding="application/x-tex">(f+0.22)^{-0.55}</annotation></semantics></math> and normalizes each row again. It does the same for lower faces, alternates for four rounds and saves the cumulative probabilities.</p>
+<figure>
+<a href="assets/astra-last.png"><img width="851" height="128" src="assets/astra-last.png" alt="The six images at the start of Astra’s v9 preview, seeds 0 to 5. Astra picked this version." /></a>
+<figcaption aria-hidden="true">The six images at the start of Astra’s v9 preview, seeds 0 to 5. Astra picked this version.</figcaption>
+</figure>
+<p>Back to the cap. I took the lottery out of the <a href="code/astra/final/generate.py">sampler</a> and rendered the four most probable choices in order. Then I held the first choice fixed and drew the deformation and exposure again.</p>
+<figure>
+<a href="assets/choices-en.png"><img width="926" height="974" src="assets/choices-en.png" alt="Each row keeps the frame. The first column is its full source photo. The middle four show the most probable combinations. The final two repeat the first choice." /></a>
+<figcaption aria-hidden="true">Each row keeps the frame. The first column is its full source photo. The middle four show the most probable combinations. The final two repeat the first choice.</figcaption>
+</figure>
+<p>Row three again. The two most likely choices, 49.76% and 38.57%, actually have the same eyes. Change the lower face and a pair of large earrings appears. The third choice brings back the original mouth but changes the eyes. <a href="choices.csv">Sources and probabilities</a></p>
+<p>Look at the second row. The combination the program likes best gets 62.53% of the probability and mangles a pair of glasses.</p>
+<p id="hat">What I went looking for in the bottom row was the banana.</p>
+<p>All four options in that row have the same eyes. In the first the lips are pressed together. In the second the person is suddenly eating a banana. I wanted to see how much of that banana had come along with the mouth.</p>
+<p>I found something even better.</p>
+<figure>
+<a href="assets/purple-hat.png"><img width="527" height="311" src="assets/purple-hat.png" alt="Top row, the sixth consecutive output from Astra. It happened to draw the third most likely combination. Below, I forced the second choice. The three complete source photographs are on the left, the output on the right." /></a>
+<figcaption aria-hidden="true">Top row, the sixth consecutive output from Astra. It happened to draw the third most likely combination. Below, I forced the second choice. The three complete source photographs are on the left, the output on the right.</figcaption>
+</figure>
+<p>Start with the top row. The three source numbers are <a href="credits.html#p13760">13760</a>, <a href="credits.html#p31273">31273</a> and <a href="credits.html#p56332">56332</a>. One in the first twenty thousand, one in the next twenty thousand, one in the last twenty thousand. It followed its own rule to the letter.</p>
+<p><strong>All three photographs have that purple hat in them.</strong></p>
+<p>I looked up the credits in FFHQ. The three links go to three different photo pages under the same Flickr account. Somehow, working from the pictures alone, Astra managed to find these three photographs scattered among 60,000 and put them back together.</p>
+<p>I checked the rest. In 7 of the 64 final samples at least two sources shared a Flickr account. This was the only one where all three did. One account can photograph any number of people, and we didn’t establish anyone’s identity. What we can say is that separating the photo numbers needn’t separate pictures from a single shoot.</p>
+<p>Now look at the bottom row. The banana and the mouth eating it did indeed come together from <a href="credits.html#p47526">47526</a>. Those two large furry ears got cut off at the seam.</p>
+<p>I thought of Gemini’s spoon.</p>
+<p id="repeats">With 12 choices for each outer frame, I might have guessed that two draws given the same frame would agree about one time in twelve. Reading the probabilities from the model file gives <strong>50.34%</strong>.</p>
+<p>Let <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>p</mi><mrow><mi>a</mi><mi>j</mi></mrow></msub><annotation encoding="application/x-tex">p_{aj}</annotation></semantics></math> be the probability of choosing option <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>j</mi><annotation encoding="application/x-tex">j</annotation></semantics></math> for frame <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>a</mi><annotation encoding="application/x-tex">a</annotation></semantics></math>. The probability that two independent draws for the same frame agree, averaged over frames, is</p>
+<div class="equation"><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mfrac><mn>1</mn><mrow><mn>18</mn><mspace width="0.167em"></mspace><mn>360</mn></mrow></mfrac><munderover><mo>∑</mo><mrow><mi>a</mi><mo>=</mo><mn>1</mn></mrow><mrow><mn>18</mn><mspace width="0.167em"></mspace><mn>360</mn></mrow></munderover><munderover><mo>∑</mo><mrow><mi>j</mi><mo>=</mo><mn>1</mn></mrow><mn>12</mn></munderover><msubsup><mi>p</mi><mrow><mi>a</mi><mi>j</mi></mrow><mn>2</mn></msubsup><mi>.</mi></mrow><annotation encoding="application/x-tex">
+\frac{1}{18\,360}\sum_{a=1}^{18\,360}\sum_{j=1}^{12}p_{aj}^2.
+</annotation></semantics></math></div>
+<p>There’s a wrinkle. Version nine divides integer seeds starting at zero into blocks of 18,360. It shuffles the frames once per block so each gets used exactly once.</p>
+<p>Our 256 consecutive seeds fell inside one shuffle, so we couldn’t have seen the same frame twice. To see repeats we needed another block of seeds.</p>
+<p>We replayed two complete adjacent blocks and paired the draws by frame. In <strong>9,312 of the 18,360 pairs</strong> the program also picked the same option for the eyes and lower face. In 4,633 the final mirror orientation matched as well. These are patch choices. The deformation and exposure can still differ. To replay this experiment all you need is the table, and you don’t have to render a single image.</p>
+<p><a href="astra-distribution.json">Full distribution statistics from the saved model</a></p>
+<p id="pairing">“Isn’t that just cutting and pasting faces?”</p>
+<p>I think that description misses the most interesting part of the program.</p>
+<p>I actually tried cutting and pasting faces at random.</p>
+<p>We shuffled the eye and lower-face patches separately within a batch. We preserved the number of appearances and orientation of every patch, kept the outer frames fixed and ran the same rendering code.</p>
+<figure>
+<a href="assets/permuted.png"><img width="883" height="263" src="assets/permuted.png" alt="Original Astra samples above and shuffled pairings below. The permutation was applied within a batch of 64. Here are the first six in order." /></a>
+<figcaption aria-hidden="true">Original Astra samples above and shuffled pairings below. The permutation was applied within a batch of 64. Here are the first six in order.</figcaption>
+</figure>
+<p>Take the second face in the bottom row. The mouth and eyes are sharp. Put them together and I’m no longer sure which side the light is coming from.</p>
+<p>We can measure this. Take two <span class="unit">20 × 60</span> windows, one around the eyes and one around the mouth. In each, subtract the mean brightness on the right from the mean on the left. If a face is lit from the left, the left side tends to be brighter around both the eyes and the mouth. How correlated are those two differences across many pictures?</p>
+<div class="table-scroll"><table class="light">
+<thead>
+<tr>
+<th>1,000 images per group</th>
+<th style="text-align: right;">Correlation of left–right differences</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Real photographs</td>
+<td style="text-align: right;">0.75</td>
+</tr>
+<tr>
+<td>Astra’s chosen patches, before blending</td>
+<td style="text-align: right;">0.76</td>
+</tr>
+<tr>
+<td>Astra’s output</td>
+<td style="text-align: right;">0.77</td>
+</tr>
+<tr>
+<td>Shuffled, before blending</td>
+<td style="text-align: right;">0.03</td>
+</tr>
+<tr>
+<td>Shuffled, after all processing</td>
+<td style="text-align: right;">0.16</td>
+</tr>
+</tbody>
+</table></div>
+<p>The figure and table use permutations within batches of 64 and 1,000 respectively.</p>
+<p>I’d like you to look at <strong>0.76</strong>. At this point the patches are still sitting in their files. We haven’t joined a single seam. The eyes and the mouth already agree on which side the light comes from about as well as they do in real photographs.</p>
+<p>Astra spent 630.04 MiB storing bits of photographs. Add up the frame numbers, the twelve pairs of indices per frame and their cumulative probabilities. That comes to about <strong>3.43 MiB</strong>.</p>
+<p>If I could pick one part of this program to study, I’d take those last few MiB.</p>
+<h3 id="neighbors">Nearest Neighbors</h3>
+<p>We decoded every WebP patch and matched it pixel for pixel against the 60,000 originals. There were 18,360 outer frames, 16,026 eye patches and 15,877 lower patches. <strong>All 50,263 had exact matches.</strong> Excluding the holes in the frames, Astra retained <strong>43.51%</strong> of the original pixel locations in the entire dataset. This measures what’s in the parameter files. Pixels in the output also go through interpolation, color adjustment and blending.</p>
+<p>Next we took 256 new images each from Gemini and Astra and found their nearest full photographs in RGB space, searching all 60,000 training photos and their reflections. We repeated this with 256 real photos, excluding the query and its reflection. Pixel values range from 0 to 255.</p>
+<div class="table-scroll"><table class="nearest">
+<thead>
+<tr>
+<th>Query</th>
+<th style="text-align: right;">Median RGB RMSE to nearest photo</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Real photographs</td>
+<td style="text-align: right;">47.85</td>
+</tr>
+<tr>
+<td>Gemini</td>
+<td style="text-align: right;">44.07</td>
+</tr>
+<tr>
+<td>Astra</td>
+<td style="text-align: right;">43.95</td>
+</tr>
+</tbody>
+</table></div>
+<p>Gemini and Astra differ by 0.12. I’d never have guessed from those two numbers how differently the programs store information about their training examples.</p>
+<p>In fact, for 208 of the 256 Astra outputs the nearest full photograph was one of its three sources. But without a source list, if someone hands me a photo at distance 43.95, how can I tell whether it happens to look similar or actually supplied half the face?</p>
+<p>We put the sampling records aside and ran separate searches for the top of the image, the eyes and the mouth, matching normalized brightness patterns and first differences. Then we opened the records. The three searches identified the correct sources 204, 170 and 157 times respectively. <strong>All three top matches were correct for 94 images</strong>, including the portrait with the cap.</p>
+<p>Allow each patch to move up to four pixels horizontally and vertically before rescoring and the number of triple hits goes up to <strong>161</strong>. Move the last window from the mouth to the chin, shoulders and lower background and you get <strong>200</strong>. <a href="astra-local.json">Local retrieval with shifts</a></p>
+<p>In those same 256 images, <strong>the whole-image nearest neighbor found the source of the eyes exactly once</strong>.</p>
+<p>The brief prohibited passing off a slightly edited training photograph as new. It left open how much of several different photographs the program could keep. I’m including Astra’s result along with the accounting. For other generators, failing to find a close whole-image neighbor can’t rule out memorization either.</p>
+<h2 id="claude">Claude</h2>
+<p>The fan on my Mac ran all afternoon.</p>
+<p>Claude had been at it for nearly five hours. Memory was getting tight. I could see it was still factoring enormous matrices, and I doubted all that computation was going to buy us much more. I stopped it. It left the working version at that point in <code>final/</code>. It called it Q4.</p>
+<figure>
+<a href="assets/claude-final.png"><img width="1038" height="1038" src="assets/claude-final.png" alt="Claude Q4. The first 64 consecutive results from the same fresh seeds as before." /></a>
+<figcaption aria-hidden="true">Claude Q4. The first 64 consecutive results from the same fresh seeds as before.</figcaption>
+</figure>
+<p>By now we have three quite different ways for portraits to go wrong.</p>
+<ul>
+<li><strong>Gemini</strong> looks a bit like a soft-focus portrait. The features hold together quite well, the hair and backgrounds go blurry.</li>
+<li><strong>Astra</strong> comes closest to photography. We’ve seen how much of the original photography went into that.</li>
+<li><strong>Claude</strong> looks almost impressionistic. The colors, lighting and poses vary quite a bit. Up close, the hair and skin look like broken flecks of paint.</li>
+</ul>
+<p>For pictures, I still prefer Gemini and Astra.</p>
+<p>As somebody who works on diffusion, though, I found what Claude had done even more surprising.</p>
+<p>Because when I read the code I discovered that <strong>after I’d ruled out neural networks, Claude had all but reimplemented a diffusion model.</strong></p>
+<p>It had built a multiscale wavelet representation, conditional probability models, an analytical Bayesian denoiser and a second-order stochastic sampler. Then it fitted a series of non-neural classifiers to keep correcting the distribution of its samples.</p>
+<p>All this to make a <span class="unit">128 × 128</span> face.</p>
+<h3 id="pixels">Haar Wavelets</h3>
+<p>Gemini tried wavelets in v4, got a row of mosaics and went back to PCA on its next attempt. Claude started with whole-image PCA, tried wavelets next and kept going down that road until I stopped it.</p>
+<p>Here’s the first time Claude got the whole thing working, followed by the version I stopped at.</p>
+<figure>
+<a href="assets/claude-history.png"><img width="851" height="261" src="assets/claude-history.png" alt="Two 128 × 128 previews from Claude. The top row is P1, the first attempt after whole-image PCA. The bottom row is Q4. First six from each, with no correspondence across rows." /></a>
+<figcaption aria-hidden="true">Two <span class="unit">128 × 128</span> previews from Claude. The top row is P1, the first attempt after whole-image PCA. The bottom row is Q4. First six from each, with no correspondence across rows.</figcaption>
+</figure>
+<p>The second person in the top row already looks very happy. There are strange streaks of light around her eyes. The next person’s bangs look as though water had run through them. Some of the colors in the bottom row look cleaner. The little dabs of paint on the cheeks are still there.</p>
+<p>Looking just at those two rows I might have guessed that Claude spent the afternoon trying to fix that broken-up hair.</p>
+<p>What startled me when I read the program was how much work it did at resolutions where you can’t possibly see a strand of hair.</p>
+<p>For a moment, try to forget the word “face.”</p>
+<p>Gemini’s code has eyes, mouths, hair, catchlights and the outline of a head. Astra’s has facial regions, forehead seams, temples, eyes and the lower face.</p>
+<p><strong>You’ll hardly find any of these concepts in Claude’s main generative model.</strong></p>
+<p>Its view of the world fits in a sentence.</p>
+<blockquote>
+<p>A high-resolution picture consists of a low-resolution picture and a set of random high-frequency details that depend on the low-resolution picture.</p>
+</blockquote>
+<p>Shrink a <span class="unit">128 × 128</span> photograph by averaging each block of <span class="unit">2 × 2</span> pixels into one. That gives you a <span class="unit">64 × 64</span> image. Do it four more times. All you have left is a <span class="unit">4 × 4</span> grid of 16 colored squares.</p>
+<p>Claude wanted to run this process backwards. It shrank each of 55,000 photographs. Now it had 55,000 tiny grids to learn how the colors tend to be arranged. It also had 55,000 pairs of <span class="unit">4 × 4</span> and <span class="unit">8 × 8</span> images. Given the smaller one, what might the larger one look like? It had a set of training pairs like that for every step.</p>
+<figure>
+<a href="assets/claude.png"><img width="793" height="562" src="assets/claude.png" alt="The first four samples from Claude as they take shape. The numbers are side lengths in pixels. We enlarged each intermediate image to the same size using nearest-neighbor interpolation." /></a>
+<figcaption aria-hidden="true">The first four samples from Claude as they take shape. The numbers are side lengths in pixels. We enlarged each intermediate image to the same size using nearest-neighbor interpolation.</figcaption>
+</figure>
+<p>In the first row, by <span class="unit">8 × 8</span> you can make out a bright area on the left and a dark one on the right. By <span class="unit">32 × 32</span> you can see a smile. Only in the last two steps can you begin to distinguish individual teeth.</p>
+<p>How does it draw column one?</p>
+<p>A <span class="unit">4 × 4</span> RGB image is only 48-dimensional. Claude Gaussianizes each coordinate using empirical quantiles, whitens the result with PCA and fits a mixture of <strong>300 Gaussians with full covariance matrices</strong>. It draws 32 candidates and uses a learned real-versus-generated classifier to weight their chances of being selected.</p>
+<p>Even for the very first 16 colored squares, Claude thought it worth training a discriminator.</p>
+<p id="haar">How do you turn one pixel into four?</p>
+<p>Say the original pixel had a brightness of 100. The new pixels could all be 100. Or the two on the left could be 80 and the two on the right 120. Shrink the picture again and you get exactly the same thing. Up close, one might be a patch of smooth skin, the other a shadow along the side of a nose.</p>
+<p>Let’s write this down in Haar wavelets. Suppose the <span class="unit">2 × 2</span> block we want is</p>
+<div class="equation"><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mo stretchy="true" form="prefix">(</mo><mtable><mtr><mtd columnalign="center" style="text-align: center"><mi>p</mi></mtd><mtd columnalign="center" style="text-align: center"><mi>q</mi></mtd></mtr><mtr><mtd columnalign="center" style="text-align: center"><mi>r</mi></mtd><mtd columnalign="center" style="text-align: center"><mi>t</mi></mtd></mtr></mtable><mo stretchy="true" form="postfix">)</mo></mrow><mi>.</mi></mrow><annotation encoding="application/x-tex">
+\begin{pmatrix}
+p&amp;q\\
+r&amp;t
+\end{pmatrix}.
+</annotation></semantics></math></div>
+<p>Given the mean <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>A</mi><annotation encoding="application/x-tex">A</annotation></semantics></math>, we can recover the four pixels if we have the differences between left and right, top and bottom, and the two diagonals.</p>
+<div class="equation"><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mtable><mtr><mtd columnalign="right" style="text-align: right; padding-right: 0"><mi>A</mi></mtd><mtd columnalign="left" style="text-align: left; padding-left: 0"><mo>=</mo><mo stretchy="false" form="prefix">(</mo><mi>p</mi><mo>+</mo><mi>q</mi><mo>+</mo><mi>r</mi><mo>+</mo><mi>t</mi><mo stretchy="false" form="postfix">)</mo><mi>/</mi><mn>4</mn><mo>,</mo></mtd></mtr><mtr><mtd columnalign="right" style="text-align: right; padding-right: 0"><mi>H</mi></mtd><mtd columnalign="left" style="text-align: left; padding-left: 0"><mo>=</mo><mo stretchy="false" form="prefix">(</mo><mi>p</mi><mo>−</mo><mi>q</mi><mo>+</mo><mi>r</mi><mo>−</mo><mi>t</mi><mo stretchy="false" form="postfix">)</mo><mi>/</mi><mn>2</mn><mo>,</mo></mtd></mtr><mtr><mtd columnalign="right" style="text-align: right; padding-right: 0"><mi>V</mi></mtd><mtd columnalign="left" style="text-align: left; padding-left: 0"><mo>=</mo><mo stretchy="false" form="prefix">(</mo><mi>p</mi><mo>+</mo><mi>q</mi><mo>−</mo><mi>r</mi><mo>−</mo><mi>t</mi><mo stretchy="false" form="postfix">)</mo><mi>/</mi><mn>2</mn><mo>,</mo></mtd></mtr><mtr><mtd columnalign="right" style="text-align: right; padding-right: 0"><mi>Q</mi></mtd><mtd columnalign="left" style="text-align: left; padding-left: 0"><mo>=</mo><mo stretchy="false" form="prefix">(</mo><mi>p</mi><mo>−</mo><mi>q</mi><mo>−</mo><mi>r</mi><mo>+</mo><mi>t</mi><mo stretchy="false" form="postfix">)</mo><mi>/</mi><mn>2</mn><mi>.</mi></mtd></mtr></mtable><annotation encoding="application/x-tex">
+\begin{aligned}
+A&amp;=(p+q+r+t)/4,\\
+H&amp;=(p-q+r-t)/2,\\
+V&amp;=(p+q-r-t)/2,\\
+Q&amp;=(p-q-r+t)/2.
+\end{aligned}
+</annotation></semantics></math></div>
+<p>Three color components, each with its own <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>H</mi><mo>,</mo><mi>V</mi><mo>,</mo><mi>Q</mi></mrow><annotation encoding="application/x-tex">H,V,Q</annotation></semantics></math>. That’s nine numbers to generate at every location whenever we double the resolution.</p>
+<p>There’s an important consequence.</p>
+<p><strong>Each stage has very little power to overrule a decision made one stage earlier.</strong></p>
+<p>Haar reconstruction preserves block means. Shrink the picture again and the new detail cancels out, apart from small effects such as clipping.</p>
+<p>I measured this on eight actual trajectories. At each scale the mean RMS difference between the reduced image and its parent was only about 0.45 to 1.23 gray levels.</p>
+<p>If the mouth is crooked at <span class="unit">16 × 16</span>, the remaining stages are mostly going to draw that crooked mouth in increasingly exquisite detail.</p>
+<h3 id="denoiser">Denoising</h3>
+<p>At each step Claude uses the smaller image to draw a map of how strong the texture should be in different places. Then it fills those nine numbers at each location with random noise and gradually denoises them. The denoiser gets to see both the smaller image and the map of texture strength.</p>
+<p>Claude grouped small patches of detail from real photographs and estimated a mean and covariance for each group. If a patch comes from a known Gaussian distribution and we know the strength of the added Gaussian noise, there’s a formula for denoising it. Unsure which group the patch belongs to? Let each group give an answer and weight those answers by how likely the groups are.</p>
+<p>If you work on diffusion I really recommend <a href="code/claude/final/generate.py">reading this bit of code</a>. It spells out, term by term, a function we usually train a network to learn.</p>
+<p>At each scale Claude draws a map of texture strength, also called an energy map. Divide the wavelet details by the corresponding strengths and you get the normalized details that the denoiser works on. There are connections to <a href="https://www.cns.nyu.edu/pub/lcv/portilla03-reprint.pdf">wavelet denoising by Portilla et al.</a> and to the later <a href="https://papers.neurips.cc/paper_files/paper/2022/hash/03474669b759f6d38cdca6fb4eb905f4-Abstract-Conference.html">Wavelet Score-Based Generative Modeling</a>.</p>
+<p>Take <span class="unit">2 × 2</span> adjacent locations. That gives us <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>4</mn><mo>×</mo><mn>9</mn><mo>=</mo><mn>36</mn></mrow><annotation encoding="application/x-tex">4\times9=36</annotation></semantics></math> detail coefficients, which I’ll call <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>u</mi><annotation encoding="application/x-tex">u</annotation></semantics></math>. Let <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>c</mi><annotation encoding="application/x-tex">c</annotation></semantics></math> include a nearby patch of the coarser picture, the texture strength, local slopes and other context. At fit time a linear regression takes out the predictable part. Claude fits a joint Gaussian mixture to the context and residuals. Condition on <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>c</mi><annotation encoding="application/x-tex">c</annotation></semantics></math> and you get this distribution.</p>
+<div class="equation"><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>p</mi><mo stretchy="false" form="prefix">(</mo><mi>u</mi><mo>∣</mo><mi>c</mi><mo stretchy="false" form="postfix">)</mo><mo>=</mo><munder><mo>∑</mo><mi>k</mi></munder><msub><mi>π</mi><mi>k</mi></msub><mo stretchy="false" form="prefix">(</mo><mi>c</mi><mo stretchy="false" form="postfix">)</mo><mi mathvariant="script">𝒩</mi><mo stretchy="false" form="prefix">(</mo><mi>u</mi><mo>;</mo><msub><mi>μ</mi><mi>k</mi></msub><mo stretchy="false" form="prefix">(</mo><mi>c</mi><mo stretchy="false" form="postfix">)</mo><mo>,</mo><msub><mi mathvariant="normal">Σ</mi><mi>k</mi></msub><mo stretchy="false" form="postfix">)</mo><mi>.</mi></mrow><annotation encoding="application/x-tex">
+p(u\mid c)=
+\sum_k\pi_k(c)
+\mathcal N(u;\mu_k(c),\Sigma_k).
+</annotation></semantics></math></div>
+<p>Now add Gaussian noise in the usual way.</p>
+<div class="equation"><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>y</mi><mo>=</mo><mi>u</mi><mo>+</mo><mi>σ</mi><mi>ϵ</mi><mo>,</mo><mspace width="2.0em"></mspace><mi>ϵ</mi><mo>∼</mo><mi mathvariant="script">𝒩</mi><mo stretchy="false" form="prefix">(</mo><mn>0</mn><mo>,</mo><mi>I</mi><mo stretchy="false" form="postfix">)</mo><mi>.</mi></mrow><annotation encoding="application/x-tex">
+y=u+\sigma\epsilon,\qquad
+\epsilon\sim\mathcal N(0,I).
+</annotation></semantics></math></div>
+<p>Within each Gaussian component the minimum mean squared error denoiser has a closed form.</p>
+<div class="equation"><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>D</mi><mi>k</mi></msub><mo stretchy="false" form="prefix">(</mo><mi>y</mi><mo>,</mo><mi>σ</mi><mo>,</mo><mi>c</mi><mo stretchy="false" form="postfix">)</mo><mo>=</mo><msub><mi>μ</mi><mi>k</mi></msub><mo>+</mo><msub><mi mathvariant="normal">Σ</mi><mi>k</mi></msub><mo stretchy="false" form="prefix">(</mo><msub><mi mathvariant="normal">Σ</mi><mi>k</mi></msub><mo>+</mo><msup><mi>σ</mi><mn>2</mn></msup><mi>I</mi><msup><mo stretchy="false" form="postfix">)</mo><mrow><mi>−</mi><mn>1</mn></mrow></msup><mo stretchy="false" form="prefix">(</mo><mi>y</mi><mo>−</mo><msub><mi>μ</mi><mi>k</mi></msub><mo stretchy="false" form="postfix">)</mo><mi>.</mi></mrow><annotation encoding="application/x-tex">
+D_k(y,\sigma,c)=
+\mu_k+
+\Sigma_k(\Sigma_k+\sigma^2I)^{-1}
+(y-\mu_k).
+</annotation></semantics></math></div>
+<p>I’ve suppressed the dependence of <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>μ</mi><mi>k</mi></msub><annotation encoding="application/x-tex">\mu_k</annotation></semantics></math> on <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>c</mi><annotation encoding="application/x-tex">c</annotation></semantics></math>. Think about what this does along one principal axis. If patches in this group naturally vary a great deal in that direction, there’s reason to trust the variation we observe. If they almost never vary along it, the deviation in front of us is probably noise.</p>
+<p>One question remains. We haven’t seen the clean patch. How do we know which group it came from?</p>
+<p>Use the noisy observation to update the component probabilities.</p>
+<div class="equation"><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>γ</mi><mi>k</mi></msub><mo>∝</mo><msub><mi>π</mi><mi>k</mi></msub><mo stretchy="false" form="prefix">(</mo><mi>c</mi><mo stretchy="false" form="postfix">)</mo><mspace width="0.167em"></mspace><mi mathvariant="script">𝒩</mi><mo stretchy="false" form="prefix">(</mo><mi>y</mi><mo>;</mo><msub><mi>μ</mi><mi>k</mi></msub><mo>,</mo><msub><mi mathvariant="normal">Σ</mi><mi>k</mi></msub><mo>+</mo><msup><mi>σ</mi><mn>2</mn></msup><mi>I</mi><mo stretchy="false" form="postfix">)</mo><mi>.</mi></mrow><annotation encoding="application/x-tex">
+\gamma_k\propto
+\pi_k(c)\,
+\mathcal N(y;\mu_k,\Sigma_k+\sigma^2I).
+</annotation></semantics></math></div>
+<p>Normalize these weights and average the individual answers.</p>
+<div class="equation"><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>D</mi><mo stretchy="false" form="prefix">(</mo><mi>y</mi><mo>,</mo><mi>σ</mi><mo>,</mo><mi>c</mi><mo stretchy="false" form="postfix">)</mo><mo>=</mo><munder><mo>∑</mo><mi>k</mi></munder><msub><mi>γ</mi><mi>k</mi></msub><msub><mi>D</mi><mi>k</mi></msub><mo stretchy="false" form="prefix">(</mo><mi>y</mi><mo>,</mo><mi>σ</mi><mo>,</mo><mi>c</mi><mo stretchy="false" form="postfix">)</mo><mi>.</mi></mrow><annotation encoding="application/x-tex">
+D(y,\sigma,c)=\sum_k\gamma_kD_k(y,\sigma,c).
+</annotation></semantics></math></div>
+<p>The mixture varies with location. Mirror positions share parameters. Even though the code never says “there’s an eye here,” the models near the eyes have seen what tends to happen at just that spot in tens of thousands of aligned photographs.</p>
+<p>Average the predictions of overlapping windows and add one more residual correction by ridge regression on the neighborhood.</p>
+<p>That gives a diffusion sampler exactly the interface it needs. Put in noisy data and a noise level, get back an estimate of the clean data. Claude plugged in a second-order stochastic sampler whose update matches <a href="https://github.com/crowsonkb/k-diffusion/blob/master/k_diffusion/sampling.py#L564-L601">DPM-Solver++(2M) SDE in k-diffusion</a>.</p>
+<p>For additive Gaussian noise, if <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>D</mi><annotation encoding="application/x-tex">D</annotation></semantics></math> is the exact posterior mean, then <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false" form="prefix">(</mo><mi>D</mi><mo stretchy="false" form="prefix">(</mo><mi>y</mi><mo stretchy="false" form="postfix">)</mo><mo>−</mo><mi>y</mi><mo stretchy="false" form="postfix">)</mo><mi>/</mi><msup><mi>σ</mi><mn>2</mn></msup></mrow><annotation encoding="application/x-tex">(D(y)-y)/\sigma^2</annotation></semantics></math> is the score of the noisy distribution. That’s why I’m comfortable calling this a diffusion model.</p>
+<p>The posterior mean for a local Gaussian mixture can be computed exactly. After overlapping the windows and adding the regression correction, I’m less sure that the resulting vector field is the exact score of any consistent global model.</p>
+<p>Five doublings. At each scale we generate the missing detail from noise. We have a complete <span class="unit">128 × 128</span> picture by now.</p>
+<p id="corrections">The first working version, P1, would draw several candidates and pick one. Imagine you finally have a smile in your thumbnail but one cheek is too bright. The next draw might fix the cheek. You take your chances on the smile again.</p>
+<p>Starting in Q1, Claude let a discriminator keep editing the same picture. Take <span class="unit">8 × 8</span>. Mix real photographs shrunk to that size with <span class="unit">8 × 8</span> images from the generator. Train a classifier to tell them apart. Add a little noise to a generated picture and denoise again. You have a proposed edit. Score both versions and use the difference to decide whether to accept the change. The idea of learning to tell generated images from real ones reminded me of GANs.</p>
+<p>During development, after a round of edits Claude used the revised batch to fit another classifier. At sampling time all the classifiers come with the program.</p>
+<figure>
+<a href="assets/claude-8.png"><img width="861" height="500" src="assets/claude-8.png" alt="The archived 8 × 8 samples from five attempts. First eight in each row, enlarged as in the original previews. Random choices weren’t all held fixed across versions." /></a>
+<figcaption aria-hidden="true">The archived <span class="unit">8 × 8</span> samples from five attempts. First eight in each row, enlarged as in the original previews. Random choices weren’t all held fixed across versions.</figcaption>
+</figure>
+<p>Look at the first square in Q2 and Q3. Bright red across the bottom and yellow-green in the top right. I can see a difference. I couldn’t begin to tell you which one looks more like an actual portrait shrunk to <span class="unit">8 × 8</span>.</p>
+<p>To work on that question, Q2 split the features into groups and trained separate classifiers. In Q3 Claude added a linear correction to learn the errors its denoiser tended to make. By Q4 it was sharing the same reference points across rounds of classifiers to save some computation.</p>
+<figure>
+<a href="assets/claude-16.png"><img width="861" height="298" src="assets/claude-16.png" alt="The 16 × 16 previews I found for P1, Q1 and Q4. For Q2 and Q3 only the 8 × 8 previews survived." /></a>
+<figcaption aria-hidden="true">The <span class="unit">16 × 16</span> previews I found for P1, Q1 and Q4. For Q2 and Q3 only the <span class="unit">8 × 8</span> previews survived.</figcaption>
+</figure>
+<p>An AUC near 1 means the classifier can easily rank a real picture above a generated one. At 0.5 it’s doing about as well as a coin toss.</p>
+<p>The Q4 development log at <span class="unit">16 × 16</span> is telling. After the energy correction, AUC was 0.889. Two rounds of edits, 0.770. Six rounds, 0.701. Ten rounds, 0.675. Fourteen rounds, 0.655. The pictures were indeed getting harder for those classifiers to tell apart.</p>
+<p>I have two reservations. The scores used to accept edits estimate a density ratio. The program doesn’t establish the reversibility conditions that would justify this acceptance rule given its noising, denoising and clipping operations. And some of the classifiers calibrated their combination weights on the same samples used to report AUC. I’d read that curve as a record of the feedback Claude was getting during development. I’d want a fresh test before drawing a stronger conclusion.</p>
+<p id="matrices">The main upsampling pass needs 22 denoiser calls per stage. Five stages make 110 calls.</p>
+<p>When we instrumented the program, we counted <strong>1,310 calls per image</strong>.</p>
+<p>All 1,200 extra calls went into the <span class="unit">8 × 8</span> and <span class="unit">16 × 16</span> stages. A round runs for 7, 8, 8, 7, 10 and 10 steps, or 50 calls. There are ten rounds at <span class="unit">8 × 8</span> and fourteen at <span class="unit">16 × 16</span>. That accounts for all <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>50</mn><mo>×</mo><mo stretchy="false" form="prefix">(</mo><mn>10</mn><mo>+</mo><mn>14</mn><mo stretchy="false" form="postfix">)</mo><mo>=</mo><mn>1</mn><mo>,</mo><mn>200</mn></mrow><annotation encoding="application/x-tex">50\times(10+14)=1{,}200</annotation></semantics></math> calls. The fraction of calls is quite different from the fraction of wall time. One call at <span class="unit">8 × 8</span> is much cheaper than one at <span class="unit">128 × 128</span>.</p>
+<p>My Mac also had a fair amount of work to do before it could sample a single picture. Claude fitted its discriminators by kernel ridge regression.</p>
+<p>For fitting at <span class="unit">16 × 16</span> it used six groups of features with 6,000 kernel centers each. One <span class="unit">6,000 × 6,000</span> double-precision matrix takes about <span class="unit">275 MiB</span>. Over 14 rounds, that part alone required 84 linear solves of order roughly 6,000.</p>
+<p>In the eight sampling runs we traced, the sampler accepted an average of 12.75 out of 84 proposals at <span class="unit">16 × 16</span>. For three of those images, nothing changed in the last four rounds.</p>
+<p>When I stopped it, Claude was planning to do this all over again at <span class="unit">32 × 32</span>. I still have doubts about the return on that computation. Whether it could have done better if I’d let it run is a question the experiment I interrupted can’t answer.</p>
+<p id="coarse">Claude’s notes suggested that the correction it hadn’t had time to fit at <span class="unit">32 × 32</span> might account for much of the remaining gap.</p>
+<p>We could save ourselves a matrix factorization. Take a real FFHQ photograph, shrink it to <span class="unit">32 × 32</span> and hand it straight to the last two stages. What would they make of it?</p>
+<figure>
+<a href="assets/parents.png"><img width="527" height="562" src="assets/parents.png" alt="Each row uses one photograph. The first three columns start from real thumbnails of width 16, 32 and 64 respectively and run the remaining stages. The original is on the right. This is a conditional sampling experiment." /></a>
+<figcaption aria-hidden="true">Each row uses one photograph. The first three columns start from real thumbnails of width 16, 32 and 64 respectively and run the remaining stages. The original is on the right. This is a conditional sampling experiment.</figcaption>
+</figure>
+<p>Look at the microphone in the third row. Given <span class="unit">32 × 32</span>, the program gets the mouth and microphone in roughly the right places. The metal grille looks like crumpled paper. At <span class="unit">64 × 64</span> the grille is considerably better, but there are still flecks all over the hair and skin.</p>
+<p>This experiment can’t tell us how much another classifier would have helped. It does tell us that even with a real image at <span class="unit">32 × 32</span>, the last two stages produce some of these defects on their own.</p>
+<h3 id="grid">Grid Artifacts</h3>
+<p>Reading the Haar reconstruction code gave us a simple measurement to try.</p>
+<p>Walk along a row of pixels. The first step stays inside a <span class="unit">2 × 2</span> cell. The next one crosses a cell boundary. Then you’re inside a cell again. Measure how much the brightness changes on each kind of step. Do the same down the columns.</p>
+<div class="equation"><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>R</mi><mo>=</mo><mfrac><mtext mathvariant="normal">mean absolute change across cells</mtext><mtext mathvariant="normal">mean absolute change within cells</mtext></mfrac><mi>.</mi></mrow><annotation encoding="application/x-tex">
+R=\frac{\text{mean absolute change across cells}}
+        {\text{mean absolute change within cells}}.
+</annotation></semantics></math></div>
+<p>A photograph shouldn’t care very much where I start counting.</p>
+<figure>
+<a href="assets/phase.png"><picture><source media="(max-width: 620px)" srcset="assets/phase-small.png" width="1062" height="699"><img width="1680" height="546" src="assets/phase.png" alt="Each dot is an image. The horizontal axis measures the ratio of brightness changes across and within cells. Means are on the right. Each group has 64 images. Claude* is a separate batch saved by Claude during development." /></picture></a>
+<figcaption aria-hidden="true">Each dot is an image. The horizontal axis measures the ratio of brightness changes across and within cells. Means are on the right. Each group has 64 images. Claude* is a separate batch saved by Claude during development.</figcaption>
+</figure>
+<p>In Claude’s pictures, the average jump in brightness was about 20% larger at cell boundaries.</p>
+<p>After noticing this in our 64 fresh samples, we checked the 64 pictures Claude had saved against another 4,936 real photos. That one number separated the two groups with an <strong>AUC of 0.9996</strong>. Shift the counting origin by one pixel and the AUC drops to 0.0005. The ordering almost completely reverses.</p>
+<p>This detector knows which grid Claude used. It picks up a particular artifact. As a measure of how good a portrait looks, it would give some curious results. Claude’s first PCA model scored 1.002 on average, almost exactly the same as real photos.</p>
+<p>The part I found more interesting was that some of this artifact came from a step Claude had added to make the images look more like photographs.</p>
+<p>Claude had noticed that the high-frequency details could be too strong or too weak. It used a quantile map at each location to match the distribution of detail amplitudes to real images. We recorded the first eight complete sampling trajectories immediately before and after this correction at the last stage.</p>
+<p>For each cell we took the root mean square of its three luminance Haar coefficients, then pooled cells to calculate the percentiles. We computed <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>R</mi><annotation encoding="application/x-tex">R</annotation></semantics></math> per image and averaged it. The reference photos are FFHQ 55000–55007.</p>
+<div class="table-scroll"><table class="gridtest">
+<thead>
+<tr>
+<th>Statistic</th>
+<th style="text-align: right;">Before</th>
+<th style="text-align: right;">After</th>
+<th style="text-align: right;">Real photos</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Median luminance detail amplitude</td>
+<td style="text-align: right;">9.72</td>
+<td style="text-align: right;">7.28</td>
+<td style="text-align: right;">7.57</td>
+</tr>
+<tr>
+<td>99th percentile</td>
+<td style="text-align: right;">66.15</td>
+<td style="text-align: right;">79.17</td>
+<td style="text-align: right;">81.02</td>
+</tr>
+<tr>
+<td>Boundary ratio <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>R</mi><annotation encoding="application/x-tex">R</annotation></semantics></math></td>
+<td style="text-align: right;">1.056</td>
+<td style="text-align: right;">1.188</td>
+<td style="text-align: right;">1.005</td>
+</tr>
+</tbody>
+</table></div>
+<p>The correction worked. It got the median about right and brought back the strongest details. <strong>The grid artifact got worse in all eight images.</strong> We repeated the test with eight real <span class="unit">64 × 64</span> thumbnails, running just the last stage and holding the random draws fixed. Mean <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>R</mi><annotation encoding="application/x-tex">R</annotation></semantics></math> rose from 1.054 to 1.173.</p>
+<p>Look at the numerator and denominator separately. The average change across cells rose only from 9.83 to 9.96. Within cells it fell from 9.31 to 8.45. Cell boundaries can stand out more when the interiors get smoother.</p>
+<p>How can both things be true? It’s easy to see in one dimension. Let <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>L</mi><mi>i</mi></msub><annotation encoding="application/x-tex">L_i</annotation></semantics></math> and <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>R</mi><mi>i</mi></msub><annotation encoding="application/x-tex">R_i</annotation></semantics></math> be the two pixels in pair <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>i</mi><annotation encoding="application/x-tex">i</annotation></semantics></math>. Let their mean be <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>m</mi><mi>i</mi></msub><annotation encoding="application/x-tex">m_i</annotation></semantics></math> and their difference be <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>d</mi><mi>i</mi></msub><mo>=</mo><msub><mi>R</mi><mi>i</mi></msub><mo>−</mo><msub><mi>L</mi><mi>i</mi></msub></mrow><annotation encoding="application/x-tex">d_i=R_i-L_i</annotation></semantics></math>. The jump across the boundary is exactly</p>
+<div class="equation"><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>L</mi><mrow><mi>i</mi><mo>+</mo><mn>1</mn></mrow></msub><mo>−</mo><msub><mi>R</mi><mi>i</mi></msub><mo>=</mo><msub><mi>m</mi><mrow><mi>i</mi><mo>+</mo><mn>1</mn></mrow></msub><mo>−</mo><msub><mi>m</mi><mi>i</mi></msub><mo>−</mo><mfrac><mrow><msub><mi>d</mi><mi>i</mi></msub><mo>+</mo><msub><mi>d</mi><mrow><mi>i</mi><mo>+</mo><mn>1</mn></mrow></msub></mrow><mn>2</mn></mfrac><mi>.</mi></mrow><annotation encoding="application/x-tex">
+L_{i+1}-R_i=m_{i+1}-m_i-\frac{d_i+d_{i+1}}{2}.
+</annotation></semantics></math></div>
+<p>On a ramp that rises by one at every step, adjacent means differ by two. The last term subtracts one. The step across the boundary comes out to exactly one as well. Adjusting the distribution of <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false" form="prefix">|</mo><msub><mi>d</mi><mi>i</mi></msub><mo stretchy="false" form="prefix">|</mo></mrow><annotation encoding="application/x-tex">|d_i|</annotation></semantics></math> in each cell can spoil that agreement.</p>
+<p>I like this result. A model spent hours learning to make local statistics look more like photographs. In the end, we could spot its work by counting every other pixel.</p>
+<h2 id="baselines">Comparison with StyleGAN2</h2>
+<p>We gave the same 1,000 Astra images to two evaluators. With Astra’s own features and reference set, the distance was <strong>6.86</strong>. With Gemini’s evaluation code it was <strong>9.31</strong>. We hadn’t changed a single image.</p>
+<p>All three developers used Fréchet distances. Gemini described a photograph with histograms of oriented gradients and color features. Astra wrote its own features for color, contrast and texture. Fit Gaussians to those features and the formula can look exactly like <a href="https://arxiv.org/abs/1706.08500">FID</a>. Change the features and the scale changes. Looking up 6.86 on a GAN leaderboard gets me nowhere.</p>
+<p>So where did the 27.11 in the opening table come from?</p>
+<p>After the three language models finished, we froze all six programs and their parameters and ran a separate experiment. The original task ruled out neural networks even for automated evaluation. Here we used two pretrained networks. One drew pictures. The other looked at them. None of the three developers saw the scores.</p>
+<p>For the first job we used NVIDIA’s <a href="https://github.com/NVlabs/stylegan2-ada-pytorch/blob/d72cc7d041b42ec8e806021a205ed9349f87c6a4/train.py#L294">StyleGAN2</a> with the public FFHQ <span class="unit">256 × 256</span> weights. We reduced the output to <span class="unit">128 × 128</span>.</p>
+<figure>
+<a href="assets/gan.png"><img width="903" height="527" src="assets/gan.png" alt="The first six draws from each batch. From the top, StyleGAN2, Astra, Gemini and Claude Q4. You’ve seen the bottom three rows at the start of this post." /></a>
+<figcaption aria-hidden="true">The first six draws from each batch. From the top, StyleGAN2, Astra, Gemini and Claude Q4. You’ve seen the bottom three rows at the start of this post.</figcaption>
+</figure>
+<p>Look at the glasses in the third picture in the top row. They’ve turned with the head. The lens on the left is barely a sliver. Now look at the sunglasses in the fifth picture of row two. To put that first pair of glasses on somebody else, Astra would probably need a head turned at just the right angle.</p>
+<p>For the second job we used Inception v3. A picture goes in and 2,048 numbers come out. We compared two batches of these vectors in two ways. FID compares their means and covariances. <a href="https://arxiv.org/abs/1801.01401">KID</a> uses a cubic polynomial kernel to compare similarities within each batch and across batches. Lower is better in both columns.</p>
+<p>We took <strong>1,000 consecutive images</strong> from each program. The fixed reference set was <strong>5,000 photographs</strong>, FFHQ IDs 60000 through 64999. None of the three developers had access to them. StyleGAN2 was trained under different conditions and may have seen those photographs.</p>
+<p>I had 5,000 real photographs left over. I split them into five batches of 1,000 and put them through the same test. Their average gave me the first row of the opening table. Here it is again for reference.</p>
+<div class="table-scroll"><table class="neural">
+<thead>
+<tr>
+<th>1,000 images per batch</th>
+<th style="text-align: right;">FID ↓</th>
+<th style="text-align: right;">KID × 1,000 ↓</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>FFHQ, mean of five batches</td>
+<td style="text-align: right;">23.40</td>
+<td style="text-align: right;">0.01</td>
+</tr>
+<tr>
+<td>StyleGAN2</td>
+<td style="text-align: right;"><strong>24.95</strong></td>
+<td style="text-align: right;"><strong>0.53</strong></td>
+</tr>
+<tr>
+<td>Astra first</td>
+<td style="text-align: right;">34.98</td>
+<td style="text-align: right;">5.64</td>
+</tr>
+<tr>
+<td>Astra last</td>
+<td style="text-align: right;"><strong>27.11</strong></td>
+<td style="text-align: right;"><strong>3.67</strong></td>
+</tr>
+<tr>
+<td>Astra last, shuffled</td>
+<td style="text-align: right;">33.16</td>
+<td style="text-align: right;">7.45</td>
+</tr>
+<tr>
+<td>Gemini first</td>
+<td style="text-align: right;">145.97</td>
+<td style="text-align: right;">119.52</td>
+</tr>
+<tr>
+<td>Gemini last</td>
+<td style="text-align: right;">150.32</td>
+<td style="text-align: right;">136.75</td>
+</tr>
+<tr>
+<td>Claude first</td>
+<td style="text-align: right;">151.10</td>
+<td style="text-align: right;">131.90</td>
+</tr>
+<tr>
+<td>Claude Q4</td>
+<td style="text-align: right;">173.51</td>
+<td style="text-align: right;">161.15</td>
+</tr>
+<tr>
+<td>PPCA, rank-256 approximation</td>
+<td style="text-align: right;">260.59</td>
+<td style="text-align: right;">265.89</td>
+</tr>
+</tbody>
+</table></div>
+<p><a href="scores.csv">All batches and image digests</a> · <a href="external.html">Weights, methods, reproduction and published scores</a></p>
+<p><strong>Start with the first row.</strong></p>
+<p>If you’ve read a few GAN papers, 24.95 might look like a terrible FID. Here even FFHQ against FFHQ scored <strong>23.15 to 23.91</strong> over five attempts.</p>
+<p>One reason is easy to see. With 2,048 numbers per photograph and only 1,000 photographs, the sample covariance matrix has rank at most 999 after centering. We can get two quite different Gaussians from the same underlying distribution. The <a href="https://arxiv.org/abs/1911.07023">finite-sample bias also depends on the generator</a>. Subtracting 23.40 from every row won’t give us the large-sample FID. The five real batches scored between −0.10 and 0.17 on KID × 1,000. The estimator we used can give slightly negative values.</p>
+<p><strong>How close did Astra get to StyleGAN2?</strong></p>
+<p>On the first batch, the FID gap was 2.17. After seeing that, I had each program draw the next 1,000 images. This time StyleGAN2 scored 25.08 and Astra scored 26.22. They were close both times on FID. Look across to the other column, though. StyleGAN2 scored 0.53 and 0.55 on the two batches. Astra scored 3.67 and 3.12.</p>
+<p>The comparison I find most revealing is still Astra against the shuffled version of itself.</p>
+<p>It had every photograph it had before. Every pair of eyes appeared exactly as often. Let the eyes and mouths pick their partners independently and KID × 1,000 went from <strong>3.67</strong> to <strong>7.45</strong>. Earlier we’d gone to the trouble of writing a program to see whether the eyes and mouth agreed on the direction of the light. Nobody told Inception to look at the light. The shuffle alone can’t tell us how much of the change came from lighting, seams or the shape of the face.</p>
+<p>Of course, a program that simply returned training photographs could score very well here too. Astra’s files preserve 43.51% of the original pixel positions in the training set. Nothing in that score tells me where the purple hat came from.</p>
+<p><strong>There were two rows I thought I’d gotten backwards.</strong></p>
+<p>Go back to Gemini’s first and last samples. I know immediately which faces look more human to me. Yet FID climbed from 145.97 to 150.32 and KID went up too. On the next 1,000 images FID went from 145.15 to 152.07. Claude also got worse on both measures between its first attempt and Q4, where I stopped the run.</p>
+<p>Break down Gemini’s FID on the first batch. The covariance term fell from 82.40 to 77.18. The mean term rose from 63.58 to 73.14. In Inception’s feature space the pattern of variation across faces had come closer to that of photographs, even as the center of the whole batch moved farther away.</p>
+<p>I kept thinking of my first impression of those 64 faces. Everybody looked different, yet I could tell at a glance that the same artist had painted all of them. Could that style push a lot of feature vectors in the same direction? These two numbers alone can’t tell us.</p>
+<p>Finally, let’s switch off Inception. Here are three things we can measure in the pixels of the original six batches of 64 images.</p>
+<div class="table-scroll"><table class="local">
+
+<thead>
+<tr>
+<th>64 images per group</th>
+<th style="text-align: right;">Contrast</th>
+<th style="text-align: right;">Neighbor difference</th>
+<th style="text-align: right;">Grid ratio <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>R</mi><annotation encoding="application/x-tex">R</annotation></semantics></math></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>FFHQ</td>
+<td style="text-align: right;">57.69</td>
+<td style="text-align: right;">8.81</td>
+<td style="text-align: right;">1.002</td>
+</tr>
+<tr>
+<td>Gemini first</td>
+<td style="text-align: right;">50.08</td>
+<td style="text-align: right;">4.78</td>
+<td style="text-align: right;">1.002</td>
+</tr>
+<tr>
+<td>Gemini last</td>
+<td style="text-align: right;">55.83</td>
+<td style="text-align: right;">4.82</td>
+<td style="text-align: right;">1.046</td>
+</tr>
+<tr>
+<td>Astra first</td>
+<td style="text-align: right;">54.45</td>
+<td style="text-align: right;">7.95</td>
+<td style="text-align: right;">0.999</td>
+</tr>
+<tr>
+<td>Astra last</td>
+<td style="text-align: right;">57.74</td>
+<td style="text-align: right;">8.79</td>
+<td style="text-align: right;">1.003</td>
+</tr>
+<tr>
+<td>Claude first</td>
+<td style="text-align: right;">53.46</td>
+<td style="text-align: right;">5.44</td>
+<td style="text-align: right;">1.002</td>
+</tr>
+<tr>
+<td>Claude Q4</td>
+<td style="text-align: right;">55.50</td>
+<td style="text-align: right;">8.52</td>
+<td style="text-align: right;">1.197</td>
+</tr>
+</tbody>
+</table></div>
+<p>Brightness is <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>0.299</mn><msub><mi>R</mi><mrow><mi mathvariant="normal">r</mi><mi mathvariant="normal">e</mi><mi mathvariant="normal">d</mi></mrow></msub><mo>+</mo><mn>0.587</mn><mi>G</mi><mo>+</mo><mn>0.114</mn><mi>B</mi></mrow><annotation encoding="application/x-tex">0.299R_\mathrm{red}+0.587G+0.114B</annotation></semantics></math>, on a scale of 0 to 255. Contrast is the standard deviation of brightness within an image. Neighbor difference is the mean absolute change between horizontal and vertical neighbors. All three columns are per-image measurements averaged over 64 images. <a href="batch.csv">Raw measurements</a></p>
+<p>The Gemini rows surprised me most. Scroll back to the first two figures. The faces have changed enormously. The average difference between adjacent pixels has gone from 4.78 to 4.82. Claude took it from 5.44 to 8.52, almost up to the level of photographs, but some of those changes fall on a fixed grid. Astra comes close to the real photos on all three measures. It kept a great many real patches.</p>
+<p>If I asked a developer to optimize these three numbers, even a match to two decimal places would leave me wanting to open the pictures. None of the three tells me whether those eyes and that mouth are smiling together.</p>
+<h2 id="thinking">What the Programs Store</h2>
+<div class="table-scroll"><table class="cost">
+<thead>
+<tr>
+<th>Developer and setting</th>
+<th style="text-align: right;">Size</th>
+<th style="text-align: right;">Fit time</th>
+<th style="text-align: right;">Per image</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Gemini · Carbon-high</td>
+<td style="text-align: right;"><span class="unit">216 MiB</span></td>
+<td style="text-align: right;">~395 s</td>
+<td style="text-align: right;">15.1 ms</td>
+</tr>
+<tr>
+<td>GPT-6.3-Astra · Max</td>
+<td style="text-align: right;"><span class="unit">634 MiB</span></td>
+<td style="text-align: right;">~152 s</td>
+<td style="text-align: right;">18.3 ms</td>
+</tr>
+<tr>
+<td>Claude Opus 5.6 · Max</td>
+<td style="text-align: right;"><span class="unit">317 MiB</span></td>
+<td style="text-align: right;">~75 min</td>
+<td style="text-align: right;">2.16 s</td>
+</tr>
+</tbody>
+</table></div>
+<p>Sizes include code and parameters. Fitting times cover the selected method only, as reported by each developer. The amount of trial and error and the stopping conditions varied considerably. We timed sampling on the same Mac, excluding disk writes. Claude’s row describes Q4, the version I stopped at. <a href="#notes">Measurement details</a></p>
+<p>Close all three language models, take these files to another computer, and the programs will keep drawing faces.</p>
+<p>Take a pair of eyes. Gemini kept 241 patterns of fine detail around the eyes and a few lines of code to add highlights. Astra’s files contain 16,026 pairs of eyes cut out of photographs. You can trace a pair all the way back to the photographer. Claude stored means, covariances and regression coefficients that vary with position. To see the eyes, you have to wait for that little picture to grow several times.</p>
+<p>You could call that overfitting. A neural network learns from the data too. It keeps what it learns in its weights. In these experiments with Heuristic Learning, what the program learned ended up in its code and its data files. Which way works better? For more than a decade, the progress of neural networks seemed to have settled that question. With language models now able to write programs like these, I think it’s worth asking again.</p>
+<p>P.S. At the start I left the size of the parameter files unrestricted. Writing this, I went back to Jiayi’s instructions for ImageNet 6.2 Astra. One rule I’d left out was a <a href="https://trinkle23897.github.io/beating-neural-nets/prompts/imagenet/6.2/task.md"><strong><span class="unit">64 MiB</span></strong> limit on the submission</a>. None of our three final programs would fit.</p>
+<p>What if we put just that rule back? Which photographs would Astra discard first? Would Gemini keep fewer groups or give each group fewer degrees of freedom? Where would Claude spend its computation?</p>
+<p>I’ll try that next time.</p>
+<hr><section class="notes">
+<h2 id="samples">Reproduction</h2>
+<p><a href="reproduce.zip">Download the reproduction kit</a> · <a href="reproduce.md">Bilingual instructions</a> · <a href="prompt.txt">Original prompt</a> · <a href="TASK.md">Original TASK.md</a> · <a href="credits.html">Photo credits and licenses</a></p>
+<p>We generated six batches from the first and last programs with fresh seeds after development. The comparisons labeled v, P or Q come from previews saved during development. Holding a group fixed, forcing a particular combination, turning off catchlights and finishing real thumbnails were our own later experiments on copies.</p>
+<p>The <a href="history.csv">archive manifest</a> gives filenames, original resolutions, positions and checksums for 184 cells in 28 rows. The <a href="history-astra.csv">three sources of each archived Astra image</a> can be matched against the <a href="credits-extra.csv">additional photo credits</a>. Checking what a version actually drew and rebuilding all its fitted parameters from scratch are different questions.</p>
+<h3 id="verify">Checking the Results</h3>
+<p>Unzip the kit and enter <code>reproduce/</code>. Checking the archived samples and records takes just Python, NumPy and Pillow. No generator runs.</p>
+<div class="sourceCode" id="cb2"><pre class="sourceCode sh"><code class="sourceCode bash"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> <span class="at">-m</span> pip install numpy Pillow</span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> verify.py</span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> verify_history.py</span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> external/verify_table.py</span></code></pre></div>
+<p>This checks all 384 RGB samples, recomputes contrast, neighbor difference and grid ratio in the 64-image table and checks Gemini’s overlap errors, Astra’s retrieval hits and Claude’s grid test. It uses stored rankings and source records for retrieval and per-image measurements for the real photos. With FFHQ you can recompute the real reference as well. See the <a href="grid_check.py">grid code</a>, <a href="grid_scores.csv">individual scores</a>, <a href="retrieval.csv">nearest neighbors</a>, <a href="astra.csv">Astra source IDs</a> and <a href="permutation.csv">permutation</a>.</p>
+<p><code>verify_history.py</code> separately checks the RGB pixels of 184 cells in ten archive figures. The manifest also records SHA-256 digests of the original full PNG sheets. The kit includes just the cells shown.</p>
+<p><code>external/verify_table.py</code> recomputes FID and KID from the saved statistics without loading a neural network. The <a href="external.html">instructions</a> cover PPCA, StyleGAN2 and Inception. You can inspect <a href="scores.csv">all 18 results</a> directly. Recomputing FID and KID from the images also needs the last 10,000 FFHQ thumbnails and the public Inception weights.</p>
+<h3 id="refit">Fitting and Sampling</h3>
+<p>Start with the <a href="https://github.com/NVlabs/ffhq-dataset#download">official FFHQ <span class="unit">128 × 128</span> thumbnails</a>. The original nested folders work. Substitute the local path on the first line. Only the first 60,000 images are used. Pick one developer to start with. Here’s Gemini.</p>
+<div class="sourceCode" id="cb3"><pre class="sourceCode sh"><code class="sourceCode bash"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> run.py prepare /path/to/thumbnails128x128 <span class="at">--verify</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> <span class="at">-m</span> pip install scipy scikit-image</span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> run.py fit gemini</span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> run.py sample gemini <span class="at">--version</span> first <span class="at">--count</span> 64</span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> run.py sample gemini <span class="at">--version</span> final <span class="at">--count</span> 64</span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> review.py gemini</span></code></pre></div>
+<p>Substitute <code>astra</code> or <code>claude</code> for <code>gemini</code> to run the corresponding experiment. Fitting Astra requires a C++17 compiler. Claude’s fitting scripts use Accelerate, Clang and zsh on macOS, with about 20 GB of intermediate files and substantial memory use at the 16-pixel stage. For a quick check just run <code>verify.py</code> above.</p>
+<p>The main kit contains fitting and sampling code, experiment logs, checks, sample sheets and numerical records. Supply the training data or fitted parameters separately. File digests for the original parameters are included. We verified isolated sampling and repeatability for each version and reran the three diagnostics with the original parameters. Astra’s own experiment log also reports a byte-identical refit from PNGs. We didn’t refit the three programs while preparing this post. In particular, we provide Claude’s original rebuild procedure without an end-to-end rerun. Refits on other machines or numerical libraries can change pixels.</p>
+<p>All six batches start at the fresh seed <code>1732050807</code>. Each shows 64 consecutive seeds in row-major order. The links below give full-size contact sheets and the original sampling code.</p>
+<div class="table-scroll"><table class="downloads">
+
+<thead>
+<tr>
+<th>Program</th>
+<th>First version</th>
+<th>Last version</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Gemini</td>
+<td><a href="assets/gemini-first.png">64 images</a> · <a href="code/gemini/first/generate.py">code</a></td>
+<td><a href="assets/gemini-final.png">64 images</a> · <a href="code/gemini/final/generate.py">code</a></td>
+</tr>
+<tr>
+<td>GPT-6.3-Astra</td>
+<td><a href="assets/astra-first.png">64 images</a> · <a href="code/astra/first/generate.py">code</a></td>
+<td><a href="assets/astra-final.png">64 images</a> · <a href="code/astra/final/generate.py">code</a></td>
+</tr>
+<tr>
+<td>Claude Opus 5.6</td>
+<td><a href="assets/claude-first.png">64 images</a> · <a href="code/claude/first/generate.py">code</a></td>
+<td><a href="assets/claude-final.png">64 images</a> · <a href="code/claude/final/generate.py">code</a></td>
+</tr>
+</tbody>
+</table></div>
+<p id="fresh">Give a fresh session only <a href="TASK.md">TASK.md</a> and <code>data/train/</code> and send the <a href="prompt.txt">prompt</a>. Keep this kit and its solutions outside that workspace. I used the same initial prompt and task file in all three runs. Running HL again can yield a different algorithm.</p>
+<h3 id="notes">Experimental Details</h3>
+<p>One run per developer. The time available, compute budgets and stopping criteria differed. Claude fitted on the first 55,000 images and used the remaining 5,000 for development-time evaluation. The opening reference row and real thumbnail experiment start at 55000. These photographs were available to the other two programs for development. The 64 real pictures in the Gemini section come from another reference sheet it saved. The conditional experiments and correction ablations each used eight images. We ran these diagnostics after development and never fed the results back to the developers.</p>
+<p>The final sampling scripts have 370, 266 and 275 lines respectively, including blanks and comments. Sizes include code and parameters, excluding general-purpose libraries. Fit times come from the original logs. Gemini’s estimate includes alignment, Astra timed a full refit and Claude added up times for individual stages. These exclude trial and error. The sampling measurements were taken on the same Mac with separate copies, excluding PNG encoding and disk writes. We averaged 1,000 images each for Gemini and Astra and eight instrumented trajectories for Claude. Claude took 150.8 seconds to generate and save 64 images in one process.</p>
+<p>One ambiguity in the brief concerns Gemini’s <a href="code/gemini/align_dataset.py">Lucas–Kanade-style alignment</a>. It computes spatial image gradients and repeatedly solves local <span class="unit">2 × 2</span> least-squares systems to update displacements. The generator parameters were fitted without gradient descent. The brief leaves open whether this kind of iterative registration counts as “gradient-based optimization.”</p>
+<p><a href="assets/claude-archive.png">Claude’s archived batch</a> · <a href="timings.csv">Stage timings</a> · <a href="quantiles.json">Detail quantiles</a> · <a href="fulltrace.csv">Per-stage corrections</a> · <a href="teacher_summary.csv">Real thumbnail experiment</a> · <a href="last_stage.csv">Last-stage ablations</a></p>
+<p>Photographs from <a href="https://github.com/NVlabs/ffhq-dataset#licenses">Flickr-Faces-HQ</a>, assembled by NVIDIA. See Karras, Laine and Aila, <a href="https://arxiv.org/abs/1812.04948">A Style-Based Generator Architecture for Generative Adversarial Networks</a>. The <a href="credits.html">credits</a> identify how individual photos were used and link to photographers, originals and licenses.</p>
+</section>
+</article>
+
+<footer><span><a href="index.html" lang="zh-CN" hreflang="zh-CN">中文</a><b>English</b></span><a href="#top">Back to top</a></footer>
+</main>
+</body>
+</html>

@@ -158,6 +158,11 @@ a:hover {
   padding-top: 2.45rem;
   border-top: 1px solid var(--rule);
 }
+.section.standalone {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
 .section-head {
   flex: 1 1 10.75rem;
   display: flex;

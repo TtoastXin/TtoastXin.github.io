@@ -1,5 +1,6 @@
 ---
 import { getNotes, getProjects, getPublications, getSideProjects } from '../lib/content';
+import { posts } from '../data/blog';
 import { withBase } from '../lib/url';
 import { site } from '../site.config';
 
@@ -15,6 +16,7 @@ const items = [
   { href: '/', label: 'Home', show: true },
   { href: '/work/', label: 'Work', show: projects.length > 0 },
   { href: '/publications/', label: 'Publications', show: publications.length > 0 },
+  { href: '/blog/', label: 'Blog', show: posts.length > 0 },
   { href: '/notes/', label: 'Notes', show: notes.length > 0 },
   { href: '/tinkering/', label: 'Tinkering', show: sideProjects.length > 0 },
   { href: '/about/', label: 'About', show: true },

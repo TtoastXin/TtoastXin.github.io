@@ -1,0 +1,113 @@
+---
+import { posts } from '../data/blog';
+import { withBase } from '../lib/url';
+
+interface Props {
+  standalone?: boolean;
+}
+
+const { standalone = false } = Astro.props;
+const Heading = standalone ? 'h1' : 'h2';
+const Title = standalone ? 'h2' : 'h3';
+const entries = standalone ? posts : posts.slice(0, 3);
+---
+
+<section class:list={['section', { standalone }]} aria-labelledby="blog-heading">
+  <div class="section-head">
+    <Heading id="blog-heading">Blog</Heading>
+    {entries.length < posts.length && <a href={withBase('/blog/')}>All posts →</a>}
+  </div>
+  {entries.length ? (
+    <ul class="dated section-body">
+      {entries.map(({ title, date, zh, en, description, reproduction, preview }) => (
+        <li>
+          <time class="meta" datetime={date}>
+            {date.replace('-', '·')}
+          </time>
+          <div>
+            <Title class="title">
+              <a href={withBase(zh)} hreflang="zh-CN">
+                {title}
+              </a>
+            </Title>
+            <p>{description}</p>
+            <div class="inline-list links">
+              <a href={withBase(zh)} lang="zh-CN" hreflang="zh-CN">
+                中文
+              </a>
+              <a href={withBase(en)} hreflang="en">
+                English
+              </a>
+              {reproduction && <a href={withBase(reproduction)}>Reproduction</a>}
+            </div>
+            {standalone && preview && (
+              <figure>
+                <a href={withBase(preview.image)}>
+                  <picture>
+                    <source
+                      media="(max-width: 620px)"
+                      srcset={withBase(preview.mobile)}
+                      width="793"
+                      height="728"
+                    />
+                    <img
+                      src={withBase(preview.image)}
+                      alt="View the full-size comparison"
+                      width="883"
+                      height="529"
+                    />
+                  </picture>
+                </a>
+                <figcaption class="muted">
+                  {preview.caption} <a href={withBase(preview.credits)}>Photo credits</a>
+                </figcaption>
+              </figure>
+            )}
+          </div>
+        </li>
+      ))}
+    </ul>
+  ) : (
+    <p class="section-body">Nothing listed yet.</p>
+  )}
+</section>
+
+<style>
+  li + li {
+    border-top: 1px solid var(--rule);
+    margin-top: 1.25rem;
+    padding-top: 1.25rem;
+  }
+  .title {
+    font-weight: 550;
+    letter-spacing: -0.02em;
+    font-size: 1.2rem;
+    line-height: 1.35;
+  }
+  .title a {
+    color: var(--fg);
+  }
+  .title a:hover {
+    color: var(--accent);
+  }
+  p {
+    margin: 0.4rem 0;
+    font-size: 0.95rem;
+    text-wrap: pretty;
+  }
+  .links {
+    font-size: 0.875rem;
+  }
+  figure {
+    margin: 1.5rem 0 0;
+  }
+  img {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+  figcaption {
+    margin-top: 0.65rem;
+    font-size: 0.8125rem;
+  }
+</style>

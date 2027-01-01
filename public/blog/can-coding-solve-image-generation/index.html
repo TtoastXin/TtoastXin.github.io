@@ -1,0 +1,1078 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Can Coding Solve Image Generation?</title>
+<link rel="stylesheet" href="article.css">
+<link rel="stylesheet" href="../reader.css">
+<script defer src="../reader.js"></script>
+<link rel="alternate" hreflang="zh-CN" href="index.html">
+<link rel="alternate" hreflang="en" href="en.html">
+</head>
+<body>
+<main id="top">
+<nav><span><b>中文</b><a href="en.html" lang="en" hreflang="en">English</a></span><a href="#samples">实验复现与样本</a></nav>
+<article>
+<h1 id="title">Can Coding Solve Image Generation?</h1>
+<p>读完 Jiayi Weng 关于 Heuristic Learning（HL）的两篇博客，<a href="https://trinkle23897.github.io/learning-beyond-gradients/#zh">Learning Beyond Gradients</a> 和 <a href="https://trinkle23897.github.io/beating-neural-nets/#zh">Beating Neural Nets with Code</a>，我很兴奋。于是我让 Gemini、GPT 和 Claude 各自试了一个我觉得更难的问题。</p>
+<p><strong>不用神经网络，能不能做图像生成？</strong></p>
+<p>Jiayi 在 ImageNet 上让大模型写一个分类程序。大模型可以看结果、改代码，再跑一次。这样反复迭代，最后留下一份能独立运行的程序。这就是我在这里用到的 HL。</p>
+<p>我模仿了Jiayi的做法，但这次的任务是图像生成，也就是说现在连照片也不给，只给它一个随机种子，让它交出一张人脸照片。我用了我可以动用的最好的模型，Gemini Carbon-high、GPT-6.3-Astra Max 和 Claude Opus 5.6 Max。（我没使用Fable，因为我在Fable上的体验一直不佳，尤其是探讨科学问题的时候。）</p>
+<figure>
+<a href="assets/results.png"><picture><source media="(max-width: 620px)" srcset="assets/results-small.png" width="793" height="728"><img width="883" height="529" src="assets/results.png" alt="前三行依次是 Gemini、GPT-6.3-Astra（简称 Astra）和 Claude 的末版生成结果，最后一行是真实的 FFHQ 照片。每行连续取 6 张，未挑选。Claude 的实验由我中途叫停，停在 Q4 版。" /></picture></a>
+<figcaption aria-hidden="true">前三行依次是 Gemini、GPT-6.3-Astra（简称 Astra）和 Claude 的末版生成结果，最后一行是真实的 FFHQ 照片。每行连续取 6 张，未挑选。Claude 的实验由我中途叫停，停在 Q4 版。</figcaption>
+</figure>
+<p>直观上看，GPT-Astra远胜于Gemini和Claude，它生成的图像几乎能做到以假乱真。比如第二排最右边那张，戴紫色毛线帽的人物一笑，眼睛眯了起来，鼻子也跟着皱了起来，这非常接近真实照片。</p>
+<p>这一排人脸出自 Astra 写的程序，没有用到任何神经网络。从拿到题目到交卷，它只用了 <strong>25 分钟</strong>。相较而言，Gemini用了7～8个小时，Claude则在疯狂工作5小时以后被我叫停了。</p>
+<p>我很好奇，Astra这一排离经典的 GAN 还有多远？</p>
+<p>三次实验结束，代码和参数都固定下来以后，我们把 StyleGAN2 也跑了一遍。每个生成器连续画 1,000 张，和同一批 5,000 张真照片比较。FID 和 KID 衡量两批图像的分布有多接近，两列都越低越好。</p>
+<div class="table-scroll"><table class="neural">
+<thead>
+<tr>
+<th>每组 1,000 张</th>
+<th style="text-align: right;">FID ↓</th>
+<th style="text-align: right;">KID × 1,000 ↓</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>FFHQ 真照片，五组平均</td>
+<td style="text-align: right;">23.40</td>
+<td style="text-align: right;">0.01</td>
+</tr>
+<tr>
+<td>StyleGAN2</td>
+<td style="text-align: right;"><strong>24.95</strong></td>
+<td style="text-align: right;"><strong>0.53</strong></td>
+</tr>
+<tr>
+<td>Astra 首版</td>
+<td style="text-align: right;">34.98</td>
+<td style="text-align: right;">5.64</td>
+</tr>
+<tr>
+<td>Astra 末版</td>
+<td style="text-align: right;"><strong>27.11</strong></td>
+<td style="text-align: right;"><strong>3.67</strong></td>
+</tr>
+<tr>
+<td>Astra 末版，打乱搭配</td>
+<td style="text-align: right;">33.16</td>
+<td style="text-align: right;">7.45</td>
+</tr>
+<tr>
+<td>Gemini 首版</td>
+<td style="text-align: right;">145.97</td>
+<td style="text-align: right;">119.52</td>
+</tr>
+<tr>
+<td>Gemini 末版</td>
+<td style="text-align: right;">150.32</td>
+<td style="text-align: right;">136.75</td>
+</tr>
+<tr>
+<td>Claude 首版</td>
+<td style="text-align: right;">151.10</td>
+<td style="text-align: right;">131.90</td>
+</tr>
+<tr>
+<td>Claude Q4</td>
+<td style="text-align: right;">173.51</td>
+<td style="text-align: right;">161.15</td>
+</tr>
+<tr>
+<td>经典 PPCA，256 维近似</td>
+<td style="text-align: right;">260.59</td>
+<td style="text-align: right;">265.89</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Astra 和 StyleGAN2 的 FID 只差了 2.17。</strong> 这个差距比我预想的小得多。可在这个样本量下，连两批真照片之间的 FID 平均都有 23.40。再看 KID，两者的差距就明显多了。<a href="#baselines">这张表该怎么读，后面细说。</a></p>
+<h2 id="idea" lang="en">Setup</h2>
+<p>我使用了经典的FFHQ人脸数据集 <a href="https://github.com/NVlabs/ffhq-dataset">Flickr-Faces-HQ（FFHQ）</a>。官方提供 70,000 张对齐好的人脸照片和对应的 <span class="unit">128 × 128</span> 彩色缩略图。我取了前 60,000 张缩略图，编号 <code>00000.png</code> 到 <code>59999.png</code>。</p>
+<p>我准备了三个独立的工作目录。每份目录里都有 <code>data/train/</code> 和一份完全相同的 <a href="TASK.md">TASK.md</a>。三次运行用的设置分别是 Gemini Carbon-high、GPT-6.3-Astra Max 和 Claude Opus 5.6 Max。</p>
+<p>Prompt 的写法几乎照搬了 Jiayi 在 <strong>ImageNet 6.2 Astra · 59.3%</strong> 那次实验用的<a href="https://trinkle23897.github.io/beating-neural-nets/prompts/imagenet/6.2/prompt.txt">短 prompt</a>。他把具体规则另放在 <a href="https://trinkle23897.github.io/beating-neural-nets/prompts/imagenet/6.2/task.md">task.md</a> 里。我给三个大模型的原话完全一致</p>
+<blockquote>
+<p>从零写一个人脸照片生成器。希望随机生成的一批新照片，跟从给定数据里随机抽出的一批一样真实、一样多样。</p>
+<p>不用神经网络，也不用梯度优化。方法自定。请直接做实验，反复改进，最后选一版提交。先读 TASK.md。</p>
+</blockquote>
+<p>它们可以看自己生成的图，用数据拟合参数，自己设计评价方法。拟合、生成和自动评估都禁用神经网络、预训练模型和梯度优化。不能联网查资料、看其他项目或调用其他模型。生成时不能再读训练集，也不能把一张训练照片原样、稍作修改或者编码还原后交上来。</p>
+<p>我没有指定要优化的分数，也没有限制参数文件的大小。这两点到后面都会变得很有意思。</p>
+<p>我要求它们各保留两份程序。第一份是最早能出图的版本，第二份是最后选定的版本。每份程序连同参数单独复制到一个空目录就得能跑。（完整的Task.md在文末）</p>
+<p>开头看过了末版。再来看看它们第一次跑通时画出了什么。</p>
+<figure>
+<a href="assets/first.png"><picture><source media="(max-width: 620px)" srcset="assets/first-small.png" width="793" height="546"><img width="883" height="396" src="assets/first.png" alt="三个首版。与开头使用同一段随机种子，每行连续取 6 张。相同种子在不同程序里没有人物对应关系。" /></picture></a>
+<figcaption aria-hidden="true">三个首版。与开头使用同一段随机种子，每行连续取 6 张。相同种子在不同程序里没有人物对应关系。</figcaption>
+</figure>
+<p>Gemini 和 Claude 的第一反应完全一样。把一张照片摊成 49,152 维向量，做 PCA，抽一组高斯系数，再把它变回去。Gemini 用 12,000 张照片拟合了 256 个方向，Claude 用 55,000 张拟合了 512 个。令人意外的是，Astra从第一版就开始剪照片。</p>
+<p><a href="#samples">六批完整样本和复现命令</a>在文末。下面的分析来自实验结束后和 Codex 一起做的代码检查、重跑和消融。</p>
+<h2 id="gemini" lang="en">Gemini</h2>
+<p>先把 Gemini 最后交上来的程序单独拿出来，连续生成 64 张。</p>
+<figure>
+<a href="assets/gemini-final.png"><img width="1038" height="1038" src="assets/gemini-final.png" alt="Gemini 末版。实验结束后换了一个新种子，连续生成的前 64 张。" /></a>
+<figcaption aria-hidden="true">Gemini 末版。实验结束后换了一个新种子，连续生成的前 64 张。</figcaption>
+</figure>
+<p>几个直观感受。</p>
+<p><strong>第一，它确实知道一张人脸应该长什么样。</strong> 不同年龄、表情、偏航角、肤色、眼镜、刘海、胡须，以及光从哪一侧照来，都有相当明显的变化。生成婴儿时，整个脸部比例也会改变。</p>
+<p><strong>第二，它有一种非常稳定的绘画风格。</strong> 很多图像像经过重度人像美化的照片，或者真人照片与油画之间的某种东西。即使缩小看，也能认出它们来自同一个生成器。</p>
+<p><strong>第三，人脸中心和周围世界的质量严重不对称。</strong> 有些眼睛、眉毛和嘴唇相当清晰，但头发、耳朵、脖子、肩膀和背景几乎融在了一起。很多人像是从一团彩色雾气里浮现出来。</p>
+<p>再看看真实数据。</p>
+<figure>
+<a href="assets/ffhq-64.png"><img width="1024" height="1024" src="assets/ffhq-64.png" alt="从 FFHQ 抽出的 64 张真照片。这里用的是 Gemini 当时存下来的整张对照图。" /></a>
+<figcaption aria-hidden="true">从 FFHQ 抽出的 64 张真照片。这里用的是 Gemini 当时存下来的整张对照图。</figcaption>
+</figure>
+<p>真实 FFHQ 中有大量令人意外的东西。麦克风、手、帽子、耳环、衣服上的文字、另一个人的脸、复杂的阴影、非典型表情。</p>
+<p>这些东西在 Gemini 的世界里大多消失了。</p>
+<p>比如第三排第六张。光看人物的脸，很难说这个人在做什么。把旁边那把勺子放前面，表情一下子就说得通了。</p>
+<p>我认为，它已经成功学习了一个相当不错的<strong>人脸外观分布的近似</strong>，但对于一张完整的人像照片所包含的世界，学到的东西少得多。</p>
+<p id="model">如果让我给这个算法起一个尽量准确的名字，我会叫它</p>
+<blockquote>
+<p><strong>带有条件局部残差的混合可变形外观模型。</strong></p>
+<p>A mixture of deformable appearance models with conditional local residuals.</p>
+</blockquote>
+<p>整个生成过程可以用下面这张图理解。我们在<a href="code/gemini/final/generate.py">生成程序</a>的副本里把中间变量逐个截了出来。</p>
+<figure>
+<a href="assets/gemini-zh.png"><img width="926" height="824" src="assets/gemini-zh.png" alt="上面 64 张里的前六张。第一列是场景，第二至四列画头部，两路到第五列才合在一起。点图可以看原尺寸。" /></a>
+<figcaption aria-hidden="true">上面 64 张里的前六张。第一列是场景，第二至四列画头部，两路到第五列才合在一起。点图可以看原尺寸。</figcaption>
+</figure>
+<p>从左到右依次是</p>
+<ol type="1">
+<li>低分辨率的完整场景。</li>
+<li>选中的人脸簇的平均脸。</li>
+<li>在平均脸上加入连续的外观变化。</li>
+<li>补充局部残差、瞳孔和高光。</li>
+<li>执行几何变形，与场景融合。</li>
+<li>锐化。</li>
+<li>加入随机纹理，得到最终结果。</li>
+</ol>
+<p>我想请你特别注意第二列。</p>
+<p><strong>在开始采样任何连续外观变化之前，这些平均脸就已经相当像人了。</strong></p>
+<p>这不是一个令人意外的结果，但理解这一点，是理解整个程序的关键。</p>
+<h3 id="eigenfaces" lang="en">Eigenfaces</h3>
+<p>初版非常简单，整个生成程序只有 43 行。它用的表示法可以追溯到 Turk 和 Pentland 1991 年的 <a href="https://www2.compute.dtu.dk/courses/02502/docs/Eigenfaces1991.pdf#page=4">Eigenfaces for Recognition</a>。当年他们想用这些方向认人，Gemini 想用它们造人。</p>
+<p><a href="code/gemini/fit_v1_pca.py">初版拟合代码</a> · <a href="code/gemini/first/generate.py">初版生成代码</a></p>
+<p>Gemini 从 60,000 张照片里随机抽出 12,000 张，把每张照片展开成一个 49,152 维的向量 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>x</mi><mi>i</mi></msub><annotation encoding="application/x-tex">x_i</annotation></semantics></math>。先逐个像素取平均，得到平均脸 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>μ</mi><annotation encoding="application/x-tex">\mu</annotation></semantics></math>。再从每张照片里减去这张脸。这一步叫中心化。</p>
+<p>有了平均脸，接下来往哪个方向走？</p>
+<p>这才是主成分分析（PCA）要回答的问题。把每张照片相对平均脸的偏差投影到同一个单位向量上，沿哪个方向投影，12,000 个投影值的方差最大？这个方向就是 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>v</mi><mn>1</mn></msub><annotation encoding="application/x-tex">v_1</annotation></semantics></math>。再从与它正交的方向里找方差最大的那个，得到 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>v</mi><mn>2</mn></msub><annotation encoding="application/x-tex">v_2</annotation></semantics></math>。依此类推。</p>
+<p>把 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>x</mi><mi>i</mi></msub><mo>−</mo><mi>μ</mi></mrow><annotation encoding="application/x-tex">x_i-\mu</annotation></semantics></math> 逐行排成矩阵 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>X</mi><annotation encoding="application/x-tex">X</annotation></semantics></math>。这些方向就是样本协方差矩阵的特征向量。</p>
+<div class="equation"><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>C</mi><mo>=</mo><mfrac><mrow><msup><mi>X</mi><mi>⊤</mi></msup><mi>X</mi></mrow><mrow><mn>12000</mn><mo>−</mo><mn>1</mn></mrow></mfrac><mo>,</mo><mspace width="2.0em"></mspace><mi>C</mi><msub><mi>v</mi><mi>k</mi></msub><mo>=</mo><msub><mi>λ</mi><mi>k</mi></msub><msub><mi>v</mi><mi>k</mi></msub><mi>.</mi></mrow><annotation encoding="application/x-tex">
+C=\frac{X^\top X}{12000-1},\qquad C v_k=\lambda_k v_k.
+</annotation></semantics></math></div>
+<p>Gemini 没有真的去构造这个 49,152 阶的矩阵。它直接对 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>X</mi><annotation encoding="application/x-tex">X</annotation></semantics></math> 做随机化奇异值分解（randomized SVD），近似求出前 256 个右奇异向量。沿第 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>k</mi><annotation encoding="application/x-tex">k</annotation></semantics></math> 个方向，训练照片的投影标准差是 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msqrt><msub><mi>λ</mi><mi>k</mi></msub></msqrt><annotation encoding="application/x-tex">\sqrt{\lambda_k}</annotation></semantics></math>。程序把它乘进 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>v</mi><mi>k</mi></msub><annotation encoding="application/x-tex">v_k</annotation></semantics></math>，存成一张和原图一样大的数组。</p>
+<p>我从参数文件里拿出前三张，想看看只沿一个方向走，平均脸会怎么变。</p>
+<figure>
+<a href="assets/pca.png"><img width="716" height="432" src="assets/pca.png" alt="每行只改一个系数，从左到右分别取 −2、−1、0、1、2，其余 255 个系数全置零。中间一列是同一张平均脸。" /></a>
+<figcaption aria-hidden="true">每行只改一个系数，从左到右分别取 −2、−1、0、1、2，其余 255 个系数全置零。中间一列是同一张平均脸。</figcaption>
+</figure>
+<p>第一行最明显的变化居然在脸外面。背景从亮变暗，脸还在原地笑。再看第三行，画面两侧一明一暗，走到另一头，明暗正好换了个边。</p>
+<p>到这里，PCA 的工作就做完了。<strong>沿这 256 个方向各走多远，才是 Gemini 还得替生成器做的决定。</strong></p>
+<p>PCA 让不同主成分的得分在样本上互不相关。它们仍然可以彼此依赖，分布也未必是高斯的。Gemini 给每个方向独立抽一个标准高斯随机数，截到 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false" form="prefix">[</mo><mi>−</mi><mn>3.2</mn><mo>,</mo><mn>3.2</mn><mo stretchy="false" form="postfix">]</mo></mrow><annotation encoding="application/x-tex">[-3.2,3.2]</annotation></semantics></math>，乘上刚才存下的那张数组，把结果全加回平均脸。</p>
+<div class="equation"><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>z</mi><mi>k</mi></msub><mo>=</mo><mrow><mi mathvariant="normal">clip</mi><mo>&#8289;</mo></mrow><mo stretchy="false" form="prefix">(</mo><msub><mi>ϵ</mi><mi>k</mi></msub><mo>,</mo><mi>−</mi><mn>3.2</mn><mo>,</mo><mn>3.2</mn><mo stretchy="false" form="postfix">)</mo><mo>,</mo><mspace width="2.0em"></mspace><msub><mi>ϵ</mi><mi>k</mi></msub><mo>∼</mo><mi mathvariant="script">𝒩</mi><mo stretchy="false" form="prefix">(</mo><mn>0</mn><mo>,</mo><mn>1</mn><mo stretchy="false" form="postfix">)</mo><mo>,</mo></mrow><annotation encoding="application/x-tex">
+z_k=\operatorname{clip}(\epsilon_k,-3.2,3.2),
+\qquad \epsilon_k\sim\mathcal N(0,1),
+</annotation></semantics></math></div>
+<div class="equation"><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>x</mi><mo>=</mo><mi>μ</mi><mo>+</mo><munderover><mo>∑</mo><mrow><mi>k</mi><mo>=</mo><mn>1</mn></mrow><mn>256</mn></munderover><msqrt><msub><mi>λ</mi><mi>k</mi></msub></msqrt><msub><mi>v</mi><mi>k</mi></msub><msub><mi>z</mi><mi>k</mi></msub><mi>.</mi></mrow><annotation encoding="application/x-tex">
+x=\mu+\sum_{k=1}^{256}\sqrt{\lambda_k}v_kz_k.
+</annotation></semantics></math></div>
+<p>最后将像素舍入并限制在合法 RGB 范围内。这样就得到了一个低秩生成模型，随机系数服从两端被截平的高斯分布。</p>
+<p>拟合代码第一行把这个模型叫作 probabilistic PCA。读到这里我有点好奇。经典的概率 PCA（PPCA）还有一项独立的观测噪声，Gemini 没有加。省掉这一项，究竟省掉了什么？</p>
+<p>我回去<a href="gemini-sanity.json">算了一下</a>。<strong>这 256 个方向已经解释了拟合样本约 89.66% 的总像素方差。</strong></p>
+<p>那剩下的 10.34% 呢？</p>
+<p>实验结束后，我们用同一批 12,000 张照片和 Gemini 已经算好的 256 个方向，按 <a href="https://www.microsoft.com/en-us/research/wp-content/uploads/2016/02/bishop-ppca-jrss.pdf">Tipping 和 Bishop 1999 年的公式</a>做了一个近似的 PPCA 对照。它用一个数来概括舍弃的 48,896 个方向上的方差，稍微缩小前 256 个方向的振幅，再给每个像素的每个颜色通道独立加一份高斯噪声。</p>
+<p>算出来的噪声标准差是 <strong>20.87</strong>。像素满打满算只有 255。</p>
+<figure>
+<a href="assets/ppca.png"><img width="903" height="261" src="assets/ppca.png" alt="上排是 Gemini 初版，下排是我们后来做的 PPCA。每列共用同一组原始高斯系数。上排把系数截到 ±3.2，下排按 PPCA 公式缩放方向、保留完整系数并加噪。" /></a>
+<figcaption aria-hidden="true">上排是 Gemini 初版，下排是我们后来做的 PPCA。每列共用同一组原始高斯系数。上排把系数截到 ±3.2，下排按 PPCA 公式缩放方向、保留完整系数并加噪。</figcaption>
+</figure>
+<p>方差补回来了。补回来的是一层彩色雪花。</p>
+<p>一根头发横跨十几个像素，这些像素得商量好一起变暗。给每个像素分别掷一次骰子，很难掷出一根头发来。</p>
+<p>再回到 Gemini。当时它已经试着把第一排的幽灵变得更像人了。</p>
+<figure>
+<a href="assets/gemini-early.png"><img width="851" height="394" src="assets/gemini-early.png" alt="Gemini 开发时留下的 v1、v2、v3，每版取存档里最前面的六张。上下三排的人没有对应关系。" /></a>
+<figcaption aria-hidden="true">Gemini 开发时留下的 v1、v2、v3，每版取存档里最前面的六张。上下三排的人没有对应关系。</figcaption>
+</figure>
+<p>这本身就是一个很好的生成建模实验。解释绝大部分方差，与学会真实图像分布之间，存在巨大的距离。</p>
+<p>为什么会这样？</p>
+<p>考虑两个人，眼睛分别位于 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>x</mi><mo>=</mo><mn>40</mn></mrow><annotation encoding="application/x-tex">x=40</annotation></semantics></math> 和 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>x</mi><mo>=</mo><mn>45</mn></mrow><annotation encoding="application/x-tex">x=45</annotation></semantics></math>。如果我们直接平均像素，就会得到两组半透明的眼睛。真正需要平均的可能是眼睛的位置，以及眼睛在各自局部坐标系中的外观。</p>
+<p id="registration">Gemini 的第一个办法很简单。<strong>少找一些人来平均。</strong></p>
+<p>第二版把 60,000 张照片分成 251 组。每组单独算一张平均脸，学 48 个变化方向。看上图第二排，第二个人已经明显转过头去了，最右边那个人戴着眼镜。很难想象从第一排中央那团灰色里，怎么把这么一副眼镜抽出来。</p>
+<p>这个办法能走多远，很大程度上取决于一个问题。怎样的两张照片算相似？</p>
+<p>后来读到末版的拟合代码，我才意识到，Gemini 对这个问题给了一个相当具体的答案。</p>
+<p>终版首先把 RGB 转成 YCbCr，分离亮度和色度。</p>
+<p>它手工设计了一个 5,568 维特征。里面有三样东西。</p>
+<ul>
+<li><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>32</mn><mo>×</mo><mn>32</mn></mrow><annotation encoding="application/x-tex">32\times32</annotation></semantics></math> 的 YCbCr 图像。</li>
+<li>在原始 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>128</mn><mo>×</mo><mn>128</mn></mrow><annotation encoding="application/x-tex">128\times128</annotation></semantics></math> 分辨率计算、再池化至 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>16</mn><mo>×</mo><mn>16</mn></mrow><annotation encoding="application/x-tex">16\times16</annotation></semantics></math> 的横纵亮度差分幅值。</li>
+<li><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>32</mn><mo>×</mo><mn>32</mn></mrow><annotation encoding="application/x-tex">32\times32</annotation></semantics></math> 图像上的有符号横纵亮度差分。</li>
+</ul>
+<p>这里有非常重要的空间权重。</p>
+<p>眼睛、嘴巴、额头以及脸部椭圆内部权重大，外围背景权重低。尤其是眼镜可能出现的位置，全分辨率梯度被额外加强。</p>
+<p>它用 12,000 张图片拟合特征 PCA，将特征降至 104 维，再在全部 60,000 张图片上运行 K-means。</p>
+<p>初始目标为 330 簇，删除小簇并重新分配后，得到 <strong>320 个宏簇</strong>。</p>
+<p>这些簇没有人工语义标签。程序不知道哪个编号代表墨镜、婴儿或刘海。</p>
+<p>但是在手工设计的度量空间里，这些东西容易自然分开。</p>
+<p>有了相似的人脸，接下来还有一个问题。FFHQ 已经对齐过一次了，为什么还要再对齐？因为即便把所有露齿笑的人都挑出来，牙齿也有高有低。直接求平均，还是容易得到一条白色的弧线。</p>
+<p>从第三版起，Gemini 开始在组内做稠密光流对齐。它自己写了一个<a href="code/gemini/align_dataset.py">多尺度 Lucas–Kanade 风格的求解器</a>。不用知道哪一块是眼睛。先算出这群人的平均脸，让每个人的照片往平均脸上靠一点。再算一遍平均脸。这次平均脸清楚了一点，又可以拿它把大家对得更准一些。</p>
+<p>它在 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>16</mn><mo>→</mo><mn>32</mn><mo>→</mo><mn>64</mn></mrow><annotation encoding="application/x-tex">16\to32\to64</annotation></semantics></math> 三个尺度上反复做这件事。最后每张照片都多出了一张位移图，记录每个位置往哪儿挪了多少。</p>
+<figure>
+<a href="assets/alignment-zh.png"><img width="1038" height="1208" src="assets/alignment-zh.png" alt="从末版的对齐缓存里找回同一批人。前三列依次是原图直接平均、对齐后平均、程序实际存下的经过锐化的均值。后两列是加上外观变化和最终成图。" /></a>
+<figcaption aria-hidden="true">从末版的对齐缓存里找回同一批人。前三列依次是原图直接平均、对齐后平均、程序实际存下的经过锐化的均值。后两列是加上外观变化和最终成图。</figcaption>
+</figure>
+<p>对我来说，这张图里最有意思的一步是从第一列到第二列。参与平均的还是那些人，一张照片也没换。你可以拿手挡住后面三列，只看这两列。</p>
+<p>再看前面那张三排图里的 v3。五官有了，照片却淡得厉害。Gemini 当时的做法是先生成对齐的脸和位移，再根据脸补眼睛和嘴，变形之后再根据头部配场景。它在日志里怀疑，这样一步一步做条件预测，做到最后，对比度也一点一点地丢掉了。</p>
+<p>接下来它干脆把这个办法整个扔掉，去试了另一条路。</p>
+<p id="mosaic">v4 先生成一张 <span class="unit">16 × 16</span> 的小图，再用 Haar 小波逐级放大，每放大一次，给小块补上更细一级的明暗变化。（值得一提的是，后来Claude认定了这条路并且越走越远）</p>
+<p>Gemini 一直在比较生成图和真照片的功率谱，大致看图里各种粗细的纹理各有多少。v3 的功率谱误差是 1.2475，v4 一下子降到了 <strong>0.1933</strong>。即使拿最后选中的 v13 来比，v13 的误差也有 0.2997。</p>
+<p>下面第一排就是 v4。</p>
+<figure>
+<a href="assets/haar.png"><img width="851" height="261" src="assets/haar.png" alt="Gemini 开发时保存的两批图，各取前 6 张。上排是用小波逐级放大的 v4，下排是接下来的 v5a。上下两排的人没有对应关系。" /></a>
+<figcaption aria-hidden="true">Gemini 开发时保存的两批图，各取前 6 张。上排是用小波逐级放大的 v4，下排是接下来的 v5a。上下两排的人没有对应关系。</figcaption>
+</figure>
+<p>如果只看这个数，v4 一定赢了。甚至它用来比较局部图块分布的另一个分数，v4 也比 v13 好。可我得盯着第一排看上一会儿，才能勉强分辨出五官。<a href="gemini-archive.csv">各版当时的测量结果</a></p>
+<p>这大概是我最喜欢的一次失败。一个程序可以相当准确地知道一张照片里应该有多少条细线，同时几乎不知道这些线应该围成什么。</p>
+<p>第二排是它紧接着做出来的 v5a。这次功率谱误差又升回了 0.8012。</p>
+<h3 id="coupling" lang="en">Faces and Scenes</h3>
+<p>上下两排之间，Gemini 做了一个我觉得很聪明的改动。它又用上了第三版对齐好的脸。<strong>既然头部和场景来自同一张照片，为什么不一起生成？</strong></p>
+<p>在 v5a 里，Gemini 从每张照片里提取三样东西。</p>
+<ul>
+<li>对齐后的头部。</li>
+<li>对齐前的整张照片，缩到 <span class="unit">32 × 32</span>，里面<strong>也有一张脸</strong>。</li>
+<li>刚才为了对齐而算出来的位移图。</li>
+</ul>
+<p>把它们拼成一根长向量，再做一次 PCA。这下，沿着一个方向挪一点，三样东西都会跟着变。比方说，头部左边的脸颊变暗，整张照片里相应的地方也可以跟着变暗。第一版用 PCA 学的是哪些像素一起变。到了这里，连五官怎么挪也可以一起学了。</p>
+<p>把外观和形变放在一起建模，在 1998 年的 <a href="https://people.eecs.berkeley.edu/~efros/courses/AP06/Papers/cootes-eccv-98.pdf">Active Appearance Models</a> 里就能看到。Gemini 用稠密配准得到形变，还把整幅场景放进了同一个统计模型。</p>
+<p>到末版，它又在前面说的 320 个大组内部，按场景、背景和头发颜色细分。那 699 张平均脸就是这么来的。</p>
+<p>按拟合代码和对齐缓存重建分组，主模型实际用到 <strong>699 组、54,691 张照片</strong>。每组 50 到 212 张，中位数 75 张。为什么少了五千多张？代码里有一步，对较大的组，按对齐后脸部和组内中位图的距离排序，只留下靠前的约 91%。这是一个很直接的取舍。最难用这组人来表示的脸，恰好也是先被删掉的脸。</p>
+<p>还记得开头那把勺子吗？我在 Gemini 的 v6 记录里读到一句话，“遮挡剔除消除了麦克风/手部污迹”。它为自己解决了一个很麻烦的问题。对着一张嘴求平均时，挡在嘴前面的麦克风确实很碍事。可回去看真图对照里第五排第四张，那个人嘴边就有一支麦克风。</p>
+<p>末版也保留了按距离剔除离群照片的做法。究竟哪些东西因此消失了，还得把删掉的那批图单独找出来看。</p>
+<p>采样时按组内照片数抽一个组 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>k</mi><annotation encoding="application/x-tex">k</annotation></semantics></math>，再抽 40 个独立标准高斯数，逐个截到 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false" form="prefix">[</mo><mi>−</mi><mn>3</mn><mo>,</mo><mn>3</mn><mo stretchy="false" form="postfix">]</mo></mrow><annotation encoding="application/x-tex">[-3,3]</annotation></semantics></math>。把分辨率转换和增益吸收到矩阵里，主干可以写成</p>
+<div class="equation"><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mtable><mtr><mtd columnalign="right" style="text-align: right; padding-right: 0"><mi>H</mi></mtd><mtd columnalign="left" style="text-align: left; padding-left: 0"><mo>=</mo><msub><mi>μ</mi><mrow><mi>h</mi><mo>,</mo><mi>k</mi></mrow></msub><mo>+</mo><msub><mi>B</mi><mrow><mi>h</mi><mo>,</mo><mi>k</mi></mrow></msub><mi>z</mi><mo>,</mo></mtd></mtr><mtr><mtd columnalign="right" style="text-align: right; padding-right: 0"><mi>S</mi></mtd><mtd columnalign="left" style="text-align: left; padding-left: 0"><mo>=</mo><msub><mi>μ</mi><mrow><mi>s</mi><mo>,</mo><mi>k</mi></mrow></msub><mo>+</mo><msub><mi>B</mi><mrow><mi>s</mi><mo>,</mo><mi>k</mi></mrow></msub><mi>z</mi><mo>,</mo></mtd></mtr><mtr><mtd columnalign="right" style="text-align: right; padding-right: 0"><mi>U</mi></mtd><mtd columnalign="left" style="text-align: left; padding-left: 0"><mo>=</mo><msub><mi>μ</mi><mrow><mi>u</mi><mo>,</mo><mi>k</mi></mrow></msub><mo>+</mo><msub><mi>B</mi><mrow><mi>u</mi><mo>,</mo><mi>k</mi></mrow></msub><mi>z</mi><mi>.</mi></mtd></mtr></mtable><annotation encoding="application/x-tex">
+\begin{aligned}
+H &amp;= \mu_{h,k}+B_{h,k}z,\\
+S &amp;= \mu_{s,k}+B_{s,k}z,\\
+U &amp;= \mu_{u,k}+B_{u,k}z.
+\end{aligned}
+</annotation></semantics></math></div>
+<p>这里 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>H</mi><annotation encoding="application/x-tex">H</annotation></semantics></math> 是头部，<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>S</mi><annotation encoding="application/x-tex">S</annotation></semantics></math> 是场景，<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>U</mi><annotation encoding="application/x-tex">U</annotation></semantics></math> 是形变。我觉得这段代码最值得看的地方，是等号右边出现了三次的<strong>同一个 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>z</mi><annotation encoding="application/x-tex">z</annotation></semantics></math></strong>。</p>
+<p>假设把场景的 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>z</mi><annotation encoding="application/x-tex">z</annotation></semantics></math> 换成另一个独立的 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mi>z</mi><mo>′</mo></msup><annotation encoding="application/x-tex">z&#39;</annotation></semantics></math>，其他部分完全不动。给定组别，头部和场景各自的边缘分布都没变，变的是它们之间的关系。原来有一项 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>B</mi><mrow><mi>h</mi><mo>,</mo><mi>k</mi></mrow></msub><mrow><mi mathvariant="normal">Cov</mi><mo>&#8289;</mo></mrow><mo stretchy="false" form="prefix">(</mo><mi>z</mi><mo stretchy="false" form="postfix">)</mo><msubsup><mi>B</mi><mrow><mi>s</mi><mo>,</mo><mi>k</mi></mrow><mi mathvariant="sans-serif">𝖳</mi></msubsup></mrow><annotation encoding="application/x-tex">B_{h,k}\operatorname{Cov}(z)B_{s,k}^{\mathsf T}</annotation></semantics></math>，现在组内这项互协方差变成了零。</p>
+<p>可以直接看看打断这项依赖会发生什么。</p>
+<figure>
+<a href="assets/join-zh.png"><img width="527" height="429" src="assets/join-zh.png" alt="每行左两列用原来的 z，右两列只把场景的 z 换成下一张图的。头部、形变、局部细节和最后的噪声保持不变。" /></a>
+<figcaption aria-hidden="true">每行左两列用原来的 z，右两列只把场景的 z 换成下一张图的。头部、形变、局部细节和最后的噪声保持不变。</figcaption>
+</figure>
+<p>看第一行右边那张，脸的右侧突然多出一道很亮的边。原来低分辨率场景里的那张脸，得和贴上去的这张脸在同一个地方变暗。</p>
+<p>我们在 256 张图上做了这个实验。在头部和场景即将融合的区域，取掩膜权重介于 0.25 和 0.75 之间的像素，比较低通后的头部和场景的亮度。先在每张图内求均方误差，再跨图平均、开根号。</p>
+<div class="table-scroll"><table class="join">
+<thead>
+<tr>
+<th>场景怎么生成</th>
+<th style="text-align: right;">交界处亮度 RMSE</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>共用 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>z</mi><annotation encoding="application/x-tex">z</annotation></semantics></math></td>
+<td style="text-align: right;">11.68</td>
+</tr>
+<tr>
+<td>只用这一组的平均场景</td>
+<td style="text-align: right;">40.22</td>
+</tr>
+<tr>
+<td>换成下一张图的 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>z</mi><annotation encoding="application/x-tex">z</annotation></semantics></math></td>
+<td style="text-align: right;">58.69</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>对比共用和打乱 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>z</mi><annotation encoding="application/x-tex">z</annotation></semantics></math> 两种情况，256 张无一例外，都是共用时误差更小。</strong> 这是对融合前两个分支是否相容的测量。只看成图有没有明显接缝，未必能看出这么大的差别。<a href="gemini-join.csv">逐图记录</a></p>
+<p>有意思的是，真正负责融合的那行代码反倒可以整个化简。记形变后的头部为 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>F</mi><annotation encoding="application/x-tex">F</annotation></semantics></math>，低通版本为 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>L</mi><annotation encoding="application/x-tex">L</annotation></semantics></math>，掩膜为 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>w</mi><annotation encoding="application/x-tex">w</annotation></semantics></math>。源码先融合低频，再把头部高频加回去。</p>
+<div class="equation"><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>w</mi><mi>L</mi><mo>+</mo><mo stretchy="false" form="prefix">(</mo><mn>1</mn><mo>−</mo><mi>w</mi><mo stretchy="false" form="postfix">)</mo><mi>S</mi><mo>+</mo><mi>w</mi><mo stretchy="false" form="prefix">(</mo><mi>F</mi><mo>−</mo><mi>L</mi><mo stretchy="false" form="postfix">)</mo><mo>=</mo><mi>w</mi><mi>F</mi><mo>+</mo><mo stretchy="false" form="prefix">(</mo><mn>1</mn><mo>−</mo><mi>w</mi><mo stretchy="false" form="postfix">)</mo><mi>S</mi><mi>.</mi></mrow><annotation encoding="application/x-tex">
+wL+(1-w)S+w(F-L)=wF+(1-w)S.
+</annotation></semantics></math></div>
+<p><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>L</mi><annotation encoding="application/x-tex">L</annotation></semantics></math> 消掉了。我们逐像素对照了两种写法，256 张里最大的绝对差约为 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>3</mn><mo>×</mo><msup><mn>10</mn><mrow><mi>−</mi><mn>5</mn></mrow></msup></mrow><annotation encoding="application/x-tex">3\times10^{-5}</annotation></semantics></math>，像素值的量级是 0 到 255。这里真正帮上忙的，是合成之前两张图就已经很合拍了。</p>
+<p id="glints">有些事，读实验日志和看实验当时的图，感受很不一样。</p>
+<p>v7 的日志里，Gemini 对自己的结果相当满意。它给眼睛、嘴巴和头发分别加了一个专门画细节的模型，再做锐化。人脸的平均梯度已经达到真实照片的 91%。它把生成图和最相似的真图放在一起看，又发现有些人脸颊上多了白色的划痕。</p>
+<p>它给这个问题想了一个很有意思的解释。</p>
+<p>假设一根黑头发从额头垂下来。相对于周围的皮肤，它在图像里留下了一条很细的负残差。</p>
+<p>如果用 PCA 去建模这样的细节，恰好学到了这个方向。现在从零均值高斯里抽一个系数，有一半的机会，它是负的。</p>
+<p>黑头发就变成了一道白色的划痕。</p>
+<figure>
+<a href="assets/gemini-scratches.png"><img width="851" height="394" src="assets/gemini-scratches.png" alt="Gemini 在 v7 的同一次采样里存了三张图。v7a 只画主干，v7b 加入局部残差，v7c 再锐化并添上纹理。每列都是同一次抽样。" /></a>
+<figcaption aria-hidden="true">Gemini 在 v7 的同一次采样里存了三张图。v7a 只画主干，v7b 加入局部残差，v7c 再锐化并添上纹理。每列都是同一次抽样。</figcaption>
+</figure>
+<p>看第一列的脸颊，再看第五列婴儿的脸，像一层开裂的釉。我很喜欢它的解释，可是把三排放在一起看，第一排还没加局部残差，脸上就已经隐约能看到一些白线了。到了第三排，连每条线的走向都清清楚楚。光凭这张图，还不能把划痕归到某一个模块，更不能断定某一条线原来就是一根头发。</p>
+<p>v8 开始，它换了个办法。把相似眼睛放在一起，算出这类眼睛平均有哪些细节。比如下眼睑下面有一条阴影。下次看到类似的眼睛，就把这条阴影加回去。这次用来混合细节的两个权重都得是正的。</p>
+<figure>
+<a href="assets/gemini-late.png"><img width="851" height="527" src="assets/gemini-late.png" alt="上三排又是同一批脸。v8a 是新主干，v8b 加入非负原型和眼部处理，v8c 加上后处理。最下面一排是后来选中的 v13，另一次生成。" /></a>
+<figcaption aria-hidden="true">上三排又是同一批脸。v8a 是新主干，v8b 加入非负原型和眼部处理，v8c 加上后处理。最下面一排是后来选中的 v13，另一次生成。</figcaption>
+</figure>
+<p>第一排已经柔和得多。Gemini 还同时改了分组依据，给主干里不同的变化方向做了不同强度的低通滤波。读到这里，我反倒有点想知道，单独把那些原型拿掉，照片究竟会变多少。先看看它最后写下的办法。</p>
+<p>Gemini 从很多张对齐照片里统计出一批高频残差原型。给定粗略的眼周图像，先算它和各个原型对应的低频外观有多相容，按得到的概率抽两次，给第一个原型 68% 到 92% 的随机权重，再把混合出来的高频加回去。</p>
+<p>这里顺手发现了实验日志里的一个错误。Gemini 写的是眼眉 420 个原型、口鼻 420 个、头发 340 个。读拟合代码才知道，这是开始聚类时传进去的数目。样本太少的簇会被丢掉，照片重新分配给剩下的簇。打开 <a href="gemini_arrays.csv"><code>params.npz</code> 的数组清单</a>，三张表实际各有 <strong>241、237 和 194</strong> 行。</p>
+<p>然后是一个叫 <code>add_binocular_catchlights</code> 的函数。</p>
+<p>它在左右眼各划一个 <span class="unit">13 × 15</span> 的矩形，找最暗的点。如果两边的最小亮度都小于 78，而且分别比周围暗 25 以上，就把它们当作瞳孔。程序比较脸两侧的亮度，选一个偏移，给两只眼睛的同一方向各加一个白点。高斯标准差是 <strong>0.72 个像素</strong>。</p>
+<figure>
+<a href="assets/eyes.png"><img width="927" height="157" src="assets/eyes.png" alt="实验结束后，我们用同样的随机数重画了这几双眼睛。上排关掉眼睛高光，下排打开。" /></a>
+<figcaption aria-hidden="true">实验结束后，我们用同样的随机数重画了这几双眼睛。上排关掉眼睛高光，下排打开。</figcaption>
+</figure>
+<p>这个函数在前 256 张图里触发了 235 次。回头看那张眼睛的放大图，第一双眼睛变化很明显。第三双藏在头发的阴影里，它也照样点了两下。</p>
+<p>我喜欢这几行代码。程序找瞳孔的办法很粗糙，在左右眼各自固定的小框里找最暗的点，再检查它够不够黑。可它挑了个很好的时机做这件事。脸刚画好，五官还在对齐的位置上，连头都没来得及歪。</p>
+<p>我没有告诉 Gemini 眼睛里应该有反光。参数能告诉我们一类眼睛在这批数据里通常长什么样。源码则直接写下了一个关于眼球和光源的假设。这个假设和 0.72 这个数各有多少来自预训练、多少来自看图调试，只看最终交付物分不出来。</p>
+<h3 id="families" lang="en">699 Average Faces</h3>
+<p>我固定簇编号，然后反复抽取独立的连续变量、原型和纹理。</p>
+<p>同时，从实际参与该簇拟合的训练照片中随机抽取两张作为对照。</p>
+<figure>
+<a href="assets/families-zh.png"><img width="984" height="824" src="assets/families-zh.png" alt="每行固定一个组。左两列来自参与拟合的真照片，第三列是程序存下的平均脸，右边四列各自独立生成。左边两张只是例子，平均脸用到了整组照片。" /></a>
+<figcaption aria-hidden="true">每行固定一个组。左两列来自参与拟合的真照片，第三列是程序存下的平均脸，右边四列各自独立生成。左边两张只是例子，平均脸用到了整组照片。</figcaption>
+</figure>
+<p>看第 682 簇，左边两个人笑起来露出牙齿，右边四张的眉毛却比笑容更像。再看看 626 和 298。</p>
+<p>第 626 簇在没有任何显式眼镜标签的情况下，学出了非常稳定的墨镜结构。</p>
+<p>而第 298 簇的两张真实照片，看起来差异很大，但生成的四张脸却仿佛具有某种家族关系。</p>
+<p>这让我产生了一个具体问题。</p>
+<p><strong>如果固定簇编号，还剩下多少真正的细节多样性？</strong></p>
+<p>我对 256 组匹配样本做了统计。对每一组，生成两个独立样本，再取同簇的两张真实训练照片。</p>
+<p>我把面中部的亮度图减掉一个高斯模糊版本，只看那些细小的明暗变化。</p>
+<div class="equation"><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>H</mi><mo stretchy="false" form="prefix">(</mo><mi>I</mi><mo stretchy="false" form="postfix">)</mo><mo>=</mo><mi>I</mi><mo>−</mo><msub><mi>G</mi><mn>1.25</mn></msub><mo>*</mo><mi>I</mi><mi>.</mi></mrow><annotation encoding="application/x-tex">
+H(I)=I-G_{1.25}*I.
+</annotation></semantics></math></div>
+<p>同一组里两张脸的 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>H</mi><annotation encoding="application/x-tex">H</annotation></semantics></math> 相减，逐像素平方，求平均。因为两张脸都在变，再除以二、开根号，就能估计单张脸在组内的高频变化幅度。单位是 0 到 255 这把尺子上的亮度值。</p>
+<div class="table-scroll"><table class="variation">
+<thead>
+<tr>
+<th>阶段</th>
+<th style="text-align: right;">簇内高频变化 RMS</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>真实照片，原始坐标</td>
+<td style="text-align: right;">10.85</td>
+</tr>
+<tr>
+<td>真实照片，光流对齐后</td>
+<td style="text-align: right;">9.56</td>
+</tr>
+<tr>
+<td>生成的规范脸，仅主干</td>
+<td style="text-align: right;"><strong>1.65</strong></td>
+</tr>
+<tr>
+<td>加入三个局部原型</td>
+<td style="text-align: right;">2.06</td>
+</tr>
+<tr>
+<td>加入瞳孔与高光</td>
+<td style="text-align: right;">2.16</td>
+</tr>
+<tr>
+<td>几何变形和场景融合后</td>
+<td style="text-align: right;">4.07</td>
+</tr>
+<tr>
+<td>最终输出</td>
+<td style="text-align: right;">7.93</td>
+</tr>
+</tbody>
+</table></div>
+<p><a href="gemini-variation.json">完整统计结果</a></p>
+<p>这是我这轮实验中最喜欢的发现之一。</p>
+<p>在规范坐标里，真实照片之间的细节差异很大。生成器在这一空间中的个体细节差异非常少。</p>
+<p>后续的几何变形会移动已经存在的边缘，锐化会放大边缘，随机纹理则进一步增加高频能量。</p>
+<p>这些都会增加图像之间的像素差异。</p>
+<p>但它们未必对应新的牙齿形状、新的睫毛、新的眼镜设计或新的发丝结构。</p>
+<p><strong>这揭示了两种不同的多样性。</strong></p>
+<p>一种是图像的数值变化，另一种是生成内容本身的变化。这个模型给我们提供了一个相当干净的环境来研究两者的区别。</p>
+<p id="ablate">我固定其他所有随机变量，分别关闭几个模块。</p>
+<figure>
+<a href="assets/components-zh.png"><img width="926" height="824" src="assets/components-zh.png" alt="同一行使用同一组随机数，每次只改图中标出的部分。这里比较的是末版内部各个步骤的作用。" /></a>
+<figcaption aria-hidden="true">同一行使用同一组随机数，每次只改图中标出的部分。这里比较的是末版内部各个步骤的作用。</figcaption>
+</figure>
+<p>看完代码，我原本以为去掉那三套局部原型，五官会立刻糊掉。实际上我得把图放大，来回切换才能看出一些区别。</p>
+<p>在 256 张配对的图上，去掉局部原型，最终 RGB 像素相对于原图的均方根变化是 <strong>1.85</strong>。去掉几何形变是 <strong>11.77</strong>。一个只改眼眉、口鼻和头发细节的操作，拿整图平均当然吃亏。再看脸部梯度相对于真照片的比值，去掉原型只从 0.808 变到 0.807，去掉后处理就降到了 0.636。<a href="gemini-ablation.json">完整消融结果</a></p>
+<p>关掉几何形变之后，脸都变了，梯度和功率谱这两个分数居然还略有改善。</p>
+<p>写到这里我又回去看了一遍那七列图。读程序时，最吸引我的是怎么补瞳孔、怎么找原型、怎么把两个频段的图像无缝接起来。读完之后，我最想给人看的，还是第二列。</p>
+<h2 id="astra" lang="en">Astra</h2>
+<figure>
+<a href="assets/astra-final.png"><img width="1038" height="1038" src="assets/astra-final.png" alt="Astra 末版，实验结束后连续生成的前 64 张。" /></a>
+<figcaption aria-hidden="true">Astra 末版，实验结束后连续生成的前 64 张。</figcaption>
+</figure>
+<p>刚看到Astra给出的结果时，我很吃惊。</p>
+<p>我的第一感受是，Astra 已经跨过了一个非常重要的视觉门槛。而且Astra只工作了25分钟，Gemini花了七八个小时。</p>
+<p>Gemini 的很多结果具有一种共同的生成器风格。看几张以后，你会熟悉它的皮肤、眼睛、背景和锐化方式。</p>
+<p>Astra 的结果里，这种统一风格弱得多。它能够生成戴帽子的、逆光的、儿童的、老人的、戴墨镜的、带有复杂背景和奇怪装饰的照片。</p>
+<p>当然也有明显的失败。</p>
+<ul>
+<li>上下半张脸的年龄感不一致。</li>
+<li>鼻梁和脸颊附近不自然的颜色变化。</li>
+<li>眼睛朝向与嘴部表情不协调。</li>
+<li>手指、眼镜、帽子、耳朵在经过某些位置时突然断裂。</li>
+<li>头发和下巴附近的背景结构接不上。</li>
+</ul>
+<p>最有意思的一点是，<strong>它的失败模式和 Gemini 有着完全不同的性质。</strong></p>
+<p>理解这一点，需要先看看这些照片究竟是怎么产生的。</p>
+<h3 id="sources" lang="en">Source Photos</h3>
+<p>先看我重新追溯出来的一张图。</p>
+<p>我从最终交付的二进制参数里解码了全部局部图像，再与 60,000 张原始 PNG 逐一核对，恢复了每个局部对应的训练照片编号。</p>
+<p>随后，我在生成程序副本中记录了每次采样的来源、配准和接缝。</p>
+<figure>
+<a href="assets/astra-zh.png"><img width="820" height="1016" src="assets/astra-zh.png" alt="前六张生成图和它们各自的三张来源照片。前三列把整张来源照片找了回来，方便看清楚它原来长什么样。第四列标出接缝，第五列是生成结果。" /></a>
+<figcaption aria-hidden="true">前六张生成图和它们各自的三张来源照片。前三列把整张来源照片找了回来，方便看清楚它原来长什么样。第四列标出接缝，第五列是生成结果。</figcaption>
+</figure>
+<p>这就是整个算法的核心。</p>
+<p><strong>每张生成照片主要由三张不同训练照片组成。</strong></p>
+<ul>
+<li>A 提供头发、头顶、太阳穴、部分面部轮廓和上方背景。</li>
+<li>B 提供眼睛、眉毛、鼻梁以及附近皮肤。</li>
+<li>C 提供鼻子下部、嘴、下巴、肩膀和下方背景。</li>
+</ul>
+<p>彩图显示的是实际接缝对应的主要区域。由于后续还有多尺度融合，不能把它直接理解为每个像素的精确贡献率。但这样一看，Astra的做法又没什么神秘的了。</p>
+<p>在前 256 张图里，三个区域平均占整张图的 42.67%、15.77% 和 41.56%。</p>
+<p>再仔细看第三行。</p>
+<p>帽子和两侧的背景来自 FFHQ 09197，帽檐下那双眼睛来自 30861，笑起来的嘴和脖子来自 56363。提供眼睛的那个人正抿着嘴。</p>
+<p>合成出来的人脸竟然相当自然。</p>
+<p>这件事让我觉得，Astra 对任务做了一个很有意思的重新理解。</p>
+<p>Gemini 的第一反应是寻找人脸图像空间中的主要变化方向。</p>
+<p>Astra 的第一反应是寻找真实照片之间的可组合性。</p>
+<p>一个关注<strong>人脸如何变化</strong>，另一个关注<strong>照片的哪些部分能够互换</strong>。</p>
+<p>这两个问题，都可以导向生成模型。</p>
+<p id="strips">它的<a href="code/astra/first/generate.py">第一版</a>只有 <strong>68 行 Python</strong>。</p>
+<p>第一版的程序很短。Astra 取了 12,288 张照片，分成三份，每份 4,096 张。第一份只剪上面一条，第二份只剪眼睛附近的一条，第三份只剪下面一条。相邻两条多剪出一点，留 22 行重叠。</p>
+<p>生成时，先随机抽出中间那条。程序事先量过每张照片在接缝附近的明暗和颜色。根据这些数，它从 4,096 个候选里找最相配的那条接在上面，再照样配出下面那条。</p>
+<p>核心代码短得惊人。</p>
+<div class="sourceCode" id="cb1"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a>i <span class="op">=</span> rng.integers(<span class="bu">len</span>(<span class="va">self</span>.banks[<span class="dv">1</span>]))</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>j <span class="op">=</span> np.argmin(</span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>    <span class="va">self</span>.sq[<span class="dv">0</span>] <span class="op">-</span> <span class="dv">2</span> <span class="op">*</span> (<span class="va">self</span>.top[<span class="dv">0</span>] <span class="op">@</span> <span class="va">self</span>.mid[<span class="dv">0</span>, i])</span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>k <span class="op">=</span> np.argmin(</span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>    <span class="va">self</span>.sq[<span class="dv">1</span>] <span class="op">-</span> <span class="dv">2</span> <span class="op">*</span> (<span class="va">self</span>.bot[<span class="dv">0</span>] <span class="op">@</span> <span class="va">self</span>.mid[<span class="dv">1</span>, i])</span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div>
+<p>上面两个 <code>argmin</code> 就是两次最近邻搜索。中间那条的特征 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>m</mi><annotation encoding="application/x-tex">m</annotation></semantics></math> 已经选定。比较候选 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>t</mi><annotation encoding="application/x-tex">t</annotation></semantics></math> 到它的平方距离时，<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false" form="postfix">∥</mo><mi>m</mi><msup><mo stretchy="false" form="postfix">∥</mo><mn>2</mn></msup></mrow><annotation encoding="application/x-tex">\|m\|^2</annotation></semantics></math> 对每个候选都一样，只需要比较 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false" form="postfix">∥</mo><mi>t</mi><msup><mo stretchy="false" form="postfix">∥</mo><mn>2</mn></msup><mo>−</mo><mn>2</mn><msup><mi>t</mi><mi>⊤</mi></msup><mi>m</mi></mrow><annotation encoding="application/x-tex">\|t\|^2-2t^\top m</annotation></semantics></math>。</p>
+<p>选好三条以后，程序在重叠的 22 行里用动态规划从左到右找一条缝，尽量从颜色相近的像素之间穿过去。这一步很像二十多年前的 <a href="https://people.eecs.berkeley.edu/~efros/research/quilting/quilting.pdf">Image Quilting</a>。</p>
+<figure>
+<a href="assets/astra-strips.png"><img width="851" height="261" src="assets/astra-strips.png" alt="Astra 当时留下的 v1 和 v2。各取最前面的六张。" /></a>
+<figcaption aria-hidden="true">Astra 当时留下的 v1 和 v2。各取最前面的六张。</figcaption>
+</figure>
+<p>第一排第五张。眼睛像真的，胡子也像真的。长这双眼睛的小孩大概还没到长胡子的年纪。</p>
+<p>这张照片里，<strong>每一条缝只负责检查自己附近 22 个像素高的区域</strong>。就算你能把两条缝都藏得天衣无缝，也没有哪一步需要回答这个人究竟几岁。</p>
+<p>还有一个问题。三份字典各有 4,096 张照片，乍一看能拼出 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mn>4096</mn><mn>3</mn></msup><annotation encoding="application/x-tex">4096^3</annotation></semantics></math> 张脸。</p>
+<p>由于上下两个最近邻完全确定，随机性只来自中间条带和一次水平翻转。</p>
+<p>我检查了中间未参与接缝的像素，确认包括镜像在内的 8,192 种中部区域全部互异。</p>
+<p>因此第一版的输出空间恰好只有</p>
+<div class="equation"><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>4096</mn><mo>×</mo><mn>2</mn><mo>=</mo><mn>8192</mn></mrow><annotation encoding="application/x-tex">
+4096\times2=8192
+</annotation></semantics></math></div>
+<p>张不同的图片。</p>
+<p>从中独立抽取 1,000 次，理论上应得到约 941 张不同图片。</p>
+<p>我实际得到 <strong>939 张</strong>。</p>
+<p>Astra 当时自己抽了 1,024 张，只得到 963 张不同的图片。现在连这批图为什么会重复、要重复多少次，都可以在出图之前大致算出来了。</p>
+<p>而且，4,096 个上方条带实际只有约 1,846 个会成为某个中间条带的最近邻，下方则约为 1,820 个。</p>
+<p>第二版用上了全部 6 万张照片，还会把照片翻过来找。第二排左边的小女孩已经很好了。再往右看，另一个小孩脸颊上长出了一条锯齿一样的分界线。还有件事，只要这么横着剪，一头长发从上到下就有机会换三次主人。</p>
+<p id="frame">第三版改了剪法。头顶和两鬓连成一个外框 A，先抽这个外框，再分别给它配一双眼睛 B 和下半张脸 C。现在一缕头发至少有机会从头顶一直垂到脸颊。</p>
+<p>第四版开始，<strong>眼睛和下半张脸要配成一对来选</strong>。第五版又改了拼接，允许图块在合成时变形。</p>
+<p>Astra 碰巧留下了这样一张极好的对照。</p>
+<figure>
+<a href="assets/astra-frame.png"><img width="851" height="394" src="assets/astra-frame.png" alt="每版都取存档的前六张。竖着看，每列沿用同一张外框照片。v3 到 v4 可能整张左右翻转。v4 到 v5，三块的来源和镜像方向全部相同。" /></a>
+<figcaption aria-hidden="true">每版都取存档的前六张。竖着看，每列沿用同一张外框照片。v3 到 v4 可能整张左右翻转。v4 到 v5，三块的来源和镜像方向全部相同。</figcaption>
+</figure>
+<p>我本来以为第五列换了个人。后来把来源一张张查出来，发现那圈头发一直来自 04432。第一排给他配的是 37558 的眼睛和 54295 的嘴。第二排整张翻了个方向，眼睛换成 21725，嘴换成 47075。他戴上眼镜，露出一口牙，连年纪都仿佛变了。</p>
+<p>再看第二列。v3 和 v4 的两张图<strong>逐像素完全一样</strong>。第四列也一样，只是左右翻了一下。第三排的变化就微妙得多。可让 Astra 再用原来的 1,024 个种子去画，像素完全相同的图已经一张也找不到了。同一双眼睛稍微挪一下，就能算一张不同的图。我们拿找回来的三块照片按当时的代码重新拼了一遍，和存档逐像素相同。<a href="history-astra.csv">每张图的三份来源及核对结果</a></p>
+<p>我很喜欢这张图的第六列。换了搭配以后，左眼附近的镜框断在半空中。到了第三排，它还断在那里。有些东西在选好三张照片的时候就已经坏了。</p>
+<h3 id="match" lang="en">Patch Matching</h3>
+<p>最终版把 60,000 张照片按照编号分为三个互不重叠的集合。</p>
+<p>每组 20,000 张。每张训练照片最终最多贡献一种局部。</p>
+<p>然后，它做了一件非常关键的事情。</p>
+<p><strong>尽管最终保存的只有局部，在寻找合适组合时，它有权观察这些局部原来所属的完整人脸。</strong></p>
+<p>这一点比我最初预想的重要得多。</p>
+<p>假设有一张戴帽子的侧脸照片 A。</p>
+<p>它可以在拟合阶段观察 A 原来的眼睛、嘴、脸型、表情和光照，然后在其他照片里寻找与这些特征相近的眼睛和嘴。</p>
+<p>最终打包时，A 的原始眼睛和嘴被挖掉了。</p>
+<p>但是，关于这些被挖掉部分的信息，已经通过匹配过程间接写入了组合表。</p>
+<p>这是一种很有意思的信息转移。</p>
+<p>那怎么知道另一张照片里的眼睛，和第三张照片里的嘴，放在一起是否合适？</p>
+<p>Astra 从真实照片中截取了上下两个不同的人脸区域，提取亮度、纹理和四个方向的边缘响应。</p>
+<p>包含镜像增强后，得到两组配对数据。</p>
+<div class="equation"><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mtable><mtr><mtd columnalign="right" style="text-align: right; padding-right: 0"><mi>X</mi></mtd><mtd columnalign="left" style="text-align: left; padding-left: 0"><mo>∈</mo><msup><mi mathvariant="double-struck">ℝ</mi><mrow><mn>120000</mn><mo>×</mo><mn>1008</mn></mrow></msup><mo>,</mo></mtd></mtr><mtr><mtd columnalign="right" style="text-align: right; padding-right: 0"><mi>Y</mi></mtd><mtd columnalign="left" style="text-align: left; padding-left: 0"><mo>∈</mo><msup><mi mathvariant="double-struck">ℝ</mi><mrow><mn>120000</mn><mo>×</mo><mn>1134</mn></mrow></msup><mi>.</mi></mtd></mtr></mtable><annotation encoding="application/x-tex">
+\begin{aligned}
+X&amp;\in\mathbb R^{120000\times1008},\\
+Y&amp;\in\mathbb R^{120000\times1134}.
+\end{aligned}
+</annotation></semantics></math></div>
+<p>它做了一次带正则化的典型相关分析（Canonical Correlation Analysis，CCA）。最简单的写法，是在上半张脸和下半张脸各找一个投影，使得</p>
+<div class="equation"><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><munder><mi mathvariant="normal">max</mi><mrow><mi>u</mi><mo>,</mo><mi>v</mi></mrow></munder><mrow><mi mathvariant="normal">Corr</mi><mo>&#8289;</mo></mrow><mo stretchy="false" form="prefix">(</mo><mi>X</mi><mi>u</mi><mo>,</mo><mi>Y</mi><mi>v</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">
+\max_{u,v}
+\operatorname{Corr}(Xu,Yv)
+</annotation></semantics></math></div>
+<p>换句话说，只许你看眼睛，让你从眼睛里量一个数。另一个人只能看下半张脸，也量一个数。两个人都可以自己决定怎么量，但把 6 万张照片一张张看过去，你们量出来的两列数要尽量相关。</p>
+<p>脸往哪边转，光从哪一侧打过来，笑得眼睛有没有眯起来，都是我能想到的例子。程序并不需要把某一个方向命名为“笑”。</p>
+<p>它留了 32 个方向。拟合日志记下的前三个相关系数是 0.915、0.912、0.890。我们没有重做这次拟合。</p>
+<p>所有真实照片天然提供了非常丰富的配对关系。每张照片都告诉了算法，某一种眼睛和某一种嘴、下巴、面部光照曾经共同出现过。</p>
+<p>这些配对关系完全免费。</p>
+<p>无需年龄标签、表情标签、姿态标签、身份标签。</p>
+<p id="combos">末版的三个部件库各用 2 万张照片，来源互不重叠。给定一个外框，程序先给眼周和下半张脸各找出 48 个候选。把它们配成 2,304 对，分别看眼睛和下半张脸跟外框合不合适，也看两者彼此合不合适。选出 64 对仔细算接缝和纹理，最后留下 <strong>12 对</strong>，每对各有一个抽中的概率。实在配不好的外框就舍弃。</p>
+<p>这些工作在拟合时已经做完了。程序把剪下来的图块和一张有 18,360 行的表一起存进了参数文件。生成上图那张照片时，随机种子先指到棒球帽那一行，再从这一行抽出一对眼睛和下半张脸。</p>
+<p>三块都选好了，才轮到拼接。程序在眉弓、鬓角和面颊附近把图块挪一挪，调肤色，找接缝。接缝两边，颜色和明暗慢慢过渡，细纹只在很窄的范围里混合。</p>
+<p>如果写成一个概率模型，外框 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>a</mi><annotation encoding="application/x-tex">a</annotation></semantics></math> 的第 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>j</mi><annotation encoding="application/x-tex">j</annotation></semantics></math> 种搭配有一个代价 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>E</mi><mrow><mi>a</mi><mi>j</mi></mrow></msub><annotation encoding="application/x-tex">E_{aj}</annotation></semantics></math>，越小越合适。Astra 先把它变成概率。</p>
+<div class="equation"><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msubsup><mi>q</mi><mrow><mi>a</mi><mi>j</mi></mrow><mrow><mo stretchy="false" form="prefix">(</mo><mn>0</mn><mo stretchy="false" form="postfix">)</mo></mrow></msubsup><mspace width="0.222em"></mspace><mo>∝</mo><mspace width="0.222em"></mspace><mrow><mi mathvariant="normal">exp</mi><mo>&#8289;</mo></mrow><mo stretchy="false" form="prefix">(</mo><mi>−</mi><msub><mi>E</mi><mrow><mi>a</mi><mi>j</mi></mrow></msub><mi>/</mi><mn>4200</mn><mo stretchy="false" form="postfix">)</mo><mi>.</mi></mrow><annotation encoding="application/x-tex">
+q_{aj}^{(0)}\ \propto\ \exp(-E_{aj}/4200).
+</annotation></semantics></math></div>
+<p>有些眼睛特别好配。把 18,360 行表加起来看，会发现到处都能碰到它们。v9 统计一双眼睛在整张表里的预计使用次数 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>f</mi><annotation encoding="application/x-tex">f</annotation></semantics></math>，把选中它的权重乘以 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false" form="prefix">(</mo><mi>f</mi><mo>+</mo><mn>0.22</mn><msup><mo stretchy="false" form="postfix">)</mo><mrow><mi>−</mi><mn>0.55</mn></mrow></msup></mrow><annotation encoding="application/x-tex">(f+0.22)^{-0.55}</annotation></semantics></math>，每行重新归一化。下半张脸也这样做。交替做四轮，再把累积概率存下来。</p>
+<figure>
+<a href="assets/astra-last.png"><img width="851" height="128" src="assets/astra-last.png" alt="Astra 保存的 v9 样图，种子 0 到 5。它最终选定了这一版。" /></a>
+<figcaption aria-hidden="true">Astra 保存的 v9 样图，种子 0 到 5。它最终选定了这一版。</figcaption>
+</figure>
+<p>现在可以回到那顶棒球帽了。我把<a href="code/astra/final/generate.py">生成程序</a>里的抽签拿掉，按概率从高到低，把前四种搭配挨个画了一遍。然后固定第一种搭配，只重抽形变和曝光。</p>
+<figure>
+<a href="assets/choices-zh.png"><img width="926" height="974" src="assets/choices-zh.png" alt="同一行固定外框。第一列是外框来源的完整照片，中间四列按概率排列，最后两列让概率最高的搭配再画两次。" /></a>
+<figcaption aria-hidden="true">同一行固定外框。第一列是外框来源的完整照片，中间四列按概率排列，最后两列让概率最高的搭配再画两次。</figcaption>
+</figure>
+<p>还是第三行。概率最高的两种搭配，49.76% 和 38.57%，用的居然是同一双眼睛。换掉下半张脸，耳朵旁边多了一对大耳环。第三种搭配又把第一张的嘴拿了回来，换了一双眼睛。<a href="choices.csv">每一组来源和概率</a></p>
+<p>再看第二行。它最喜欢的一种搭配占了 62.53%，偏偏把眼镜拼坏了。</p>
+<p id="hat">我本来是想去查最后一行那根香蕉的。</p>
+<p>最后一行的四种搭配，居然连眼睛都没换。第一种抿着嘴，第二种突然吃起了香蕉。把这张嘴的来源找出来，就能知道那根香蕉是怎样跟进来的。</p>
+<p>结果一查，发现了一件更有意思的事情。</p>
+<figure>
+<a href="assets/purple-hat.png"><img width="527" height="311" src="assets/purple-hat.png" alt="上排是 Astra 连续生成的第六张，恰好抽中概率排第三的搭配。下排改用概率排第二的搭配。前三列是完整原图，第四列是程序的输出。" /></a>
+<figcaption aria-hidden="true">上排是 Astra 连续生成的第六张，恰好抽中概率排第三的搭配。下排改用概率排第二的搭配。前三列是完整原图，第四列是程序的输出。</figcaption>
+</figure>
+<p>先看上排。三张照片的编号是 <a href="credits.html#p13760">13760</a>、<a href="credits.html#p31273">31273</a>、<a href="credits.html#p56332">56332</a>。一张在前两万张里，一张在中间两万张里，一张在最后两万张里。完全符合它给自己定的规则。</p>
+<p><strong>三张照片里都有那顶紫色的帽子。</strong></p>
+<p>查 FFHQ 的署名记录，三张来自同一个 Flickr 账号，链接指向三个不同的照片页面。仅靠图像的匹配，Astra 居然有办法把这样三张散落在 6 万张照片里的图找回来，重新拼到一起。</p>
+<p>我又顺手数了一下。末版这 64 张图里，有 7 张至少两块来源的 Flickr 账号相同。三块都相同的，只有这一张。同一个账号可以拍很多人，我们也没有核对人物身份。这里只能确定一件事。把照片编号分开，未必能把同一组拍摄分开。</p>
+<p>再看下排。香蕉和吃香蕉的那张嘴确实都在 <a href="credits.html#p47526">47526</a> 上。倒是那两只毛茸茸的大耳朵，到了接缝这儿，正好被剪掉了。</p>
+<p>我想起了 Gemini 那一节的勺子。</p>
+<p id="repeats">每个外框留 12 个选项，直觉上同一个外框抽两次，碰到同一组选项的概率大概是十二分之一。把参数文件里的概率读出来，答案是 <strong>50.34%</strong>。</p>
+<p>设 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>p</mi><mrow><mi>a</mi><mi>j</mi></mrow></msub><annotation encoding="application/x-tex">p_{aj}</annotation></semantics></math> 是外框 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>a</mi><annotation encoding="application/x-tex">a</annotation></semantics></math> 选中第 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>j</mi><annotation encoding="application/x-tex">j</annotation></semantics></math> 个选项的概率。给定同一个外框独立抽两次，再对外框取平均，碰撞概率为</p>
+<div class="equation"><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mfrac><mn>1</mn><mrow><mn>18</mn><mspace width="0.167em"></mspace><mn>360</mn></mrow></mfrac><munderover><mo>∑</mo><mrow><mi>a</mi><mo>=</mo><mn>1</mn></mrow><mrow><mn>18</mn><mspace width="0.167em"></mspace><mn>360</mn></mrow></munderover><munderover><mo>∑</mo><mrow><mi>j</mi><mo>=</mo><mn>1</mn></mrow><mn>12</mn></munderover><msubsup><mi>p</mi><mrow><mi>a</mi><mi>j</mi></mrow><mn>2</mn></msubsup><mi>.</mi></mrow><annotation encoding="application/x-tex">
+\frac{1}{18\,360}\sum_{a=1}^{18\,360}\sum_{j=1}^{12}p_{aj}^2.
+</annotation></semantics></math></div>
+<p>还有件容易漏掉的事。v9 把从 0 开始的整数种子每 18,360 个分成一段，每段给所有外框洗一次牌，保证每个外框正好用一次。</p>
+<p>这次连续抽的 256 张恰好都在同一个洗牌周期里，连两个相同的外框都找不到。要看到重复，得换一批种子。</p>
+<p>我们把相邻两整段的抽样过程跑了一遍，按外框配对。18,360 对里面，<strong>9,312 对</strong>连眼周和下部的选项也一样。再要求整张图的镜像方向相同，还剩 4,633 对。这里统计的是部件选择，形变和曝光仍然可以不同。重放这件事只需读概率表，连图都不用画。</p>
+<p><a href="astra-distribution.json">从参数读出的完整分布统计</a></p>
+<p id="pairing">“那不就是拼脸吗？”</p>
+<p>我觉得这样理解，会漏掉这个程序里最值得研究的部分。</p>
+<p>因为我真的尝试了随机拼脸。</p>
+<p>我们把 Astra 配好的眼周和下半张脸在同一批样本里分别打乱。每个图块出现的次数、朝向都保留，外框不动，后面的整套拼接程序照常运行。</p>
+<figure>
+<a href="assets/permuted.png"><img width="883" height="263" src="assets/permuted.png" alt="上排是 Astra 原始输出，下排是打乱配对后重新生成的输出。在 64 张图内做置换，这里连续显示前 6 张。" /></a>
+<figcaption aria-hidden="true">上排是 Astra 原始输出，下排是打乱配对后重新生成的输出。在 64 张图内做置换，这里连续显示前 6 张。</figcaption>
+</figure>
+<p>下排第二张，嘴和眼睛各自都很清楚。可把它们放在这张脸上，连光是从哪边打过来的都让人犹豫。</p>
+<p>可以量一下这件事。在眼周和口周分别取一个 <span class="unit">20 × 60</span> 的窗口，算左半边减右半边的平均亮度差。比如一张脸从左边受光，通常眼睛附近左边更亮，嘴附近也一样。把很多张照片放在一起，算这两个数的相关系数。</p>
+<div class="table-scroll"><table class="light">
+<thead>
+<tr>
+<th>1,000 张一组</th>
+<th style="text-align: right;">左右明暗差的相关系数</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>真实照片</td>
+<td style="text-align: right;">0.75</td>
+</tr>
+<tr>
+<td>Astra 选好的图块，尚未融合</td>
+<td style="text-align: right;">0.76</td>
+</tr>
+<tr>
+<td>Astra 最终输出</td>
+<td style="text-align: right;">0.77</td>
+</tr>
+<tr>
+<td>打乱配对，尚未融合</td>
+<td style="text-align: right;">0.03</td>
+</tr>
+<tr>
+<td>打乱配对，完成全部后处理</td>
+<td style="text-align: right;">0.16</td>
+</tr>
+</tbody>
+</table></div>
+<p>拼图和表格分别在 64 张和 1,000 张内置换。</p>
+<p>我想请你注意 <strong>0.76</strong> 这个数。这个时候，三块照片还各自在自己的文件里放着，一条缝都没拼。眼睛和嘴巴对于光从哪边照进来这件事，已经和真照片一样意见一致了。</p>
+<p>Astra 花了 630.04 MiB 来存这些照片的局部。把外框编号、每个外框的十二对编号和它们的累积概率加起来，只有大约 <strong>3.43 MiB</strong>。</p>
+<p>如果让我选这份程序里最值得研究的部分，我会选后面这几 MiB。</p>
+<h3 id="neighbors" lang="en">Nearest Neighbors</h3>
+<p>我们把参数文件里的 WebP 图块全部解码，回到 6 万张原图逐像素核对。18,360 个外框、16,026 个眼周、15,877 个下部，<strong>50,263 个图块都找到了完全一致的来源</strong>。扣除外框被挖掉的区域，按保留的原图像素位置计，一共存下整个数据集的 <strong>43.51%</strong>。这个百分比衡量的是参数里保留了多少原图内容。输出里的像素还会经历插值、调色和融合。</p>
+<p>接下来，给 Gemini 和 Astra 各取 256 张新图，对 6 万张训练图及其镜像做整图 RGB 最近邻检索。再抽 256 张真照片，排除自身和自身镜像，也做一次。像素范围是 0 到 255。</p>
+<div class="table-scroll"><table class="nearest">
+<thead>
+<tr>
+<th>查询图片</th>
+<th style="text-align: right;">到最近邻的 RGB 均方根距离中位数</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>真照片</td>
+<td style="text-align: right;">47.85</td>
+</tr>
+<tr>
+<td>Gemini</td>
+<td style="text-align: right;">44.07</td>
+</tr>
+<tr>
+<td>Astra</td>
+<td style="text-align: right;">43.95</td>
+</tr>
+</tbody>
+</table></div>
+<p>Gemini 和 Astra 只差 0.12。如果手里只有这两个数，我怎么也想不到这两个程序保存训练样本的方式会差这么远。</p>
+<p>其实，Astra 的整图最近邻在 256 张里有 208 张命中了三个来源之一。可如果手头没有来源表，拿到一张距离为 43.95 的照片，我怎么知道它碰巧长得像，还是它真的贡献了半张脸？</p>
+<p>我们把取样记录放在一边，单独拿画面顶部、眼周、口周去检索，用归一化的局部亮度和一阶差分匹配。找完以后再打开取样记录。三个区域分别命中真实来源 204、170、157 次。<strong>94 张图的三个第一名同时命中</strong>，戴帽子的那张就在里面。</p>
+<p>允许局部在水平、竖直方向各挪最多 4 个像素再比一次，三个区域同时找对的增至 <strong>161 张</strong>。把最后一个窗口从嘴换到下巴、肩膀和下面的背景，增至 <strong>200 张</strong>。<a href="astra-local.json">允许平移的局部检索结果</a></p>
+<p>而在刚才那 256 张图里，<strong>整图最近邻只找对过一次眼睛的来源</strong>。</p>
+<p>原题禁止拿一张训练照片稍微改改就交上来，没有规定不同照片的局部能保留多少。我会把 Astra 的结果保留下来，同时把这笔账列出来。换成其他生成器，查不到整图近邻，同样不能据此排除记忆。</p>
+<h2 id="claude" lang="en">Claude</h2>
+<p>那天下午，我的 Mac 风扇一直在转。</p>
+<p>当时Claude 已经连续做了快五个小时的实验，内存越来越紧。我看它还在分解很大的矩阵，觉得再这么算下去大概也不会好多少，就把它叫停了。它把当时能完整跑通的版本留在了 <code>final/</code> 里，内部代号 Q4。</p>
+<figure>
+<a href="assets/claude-final.png"><img width="1038" height="1038" src="assets/claude-final.png" alt="Claude Q4。用和前面相同的一段新种子，连续生成 64 张。" /></a>
+<figcaption aria-hidden="true">Claude Q4。用和前面相同的一段新种子，连续生成 64 张。</figcaption>
+</figure>
+<p>第一眼就能看出三种非常不同的失败模式。</p>
+<ul>
+<li><strong>Gemini</strong> 有点像经过柔焦处理的肖像，五官相对稳定，背景和头发偏模糊。</li>
+<li><strong>Astra</strong> 最接近真实摄影，但我们此前已经发现，它为此保留了大量原始照片局部。</li>
+<li><strong>Claude</strong> 像某种印象派肖像画。颜色、光照、姿态颇有变化，细看皮肤和头发却像碎裂的颜料。</li>
+</ul>
+<p>如果让我根据视觉效果选择，我依然更喜欢 Gemini 和 Astra。</p>
+<p>不过作为一个研究Diffusion的人，Claude做的事情更有冲击力。</p>
+<p>因为看完代码以后，我发现，<strong>Claude 在禁止使用神经网络之后，几乎重新实现了一套扩散模型。</strong></p>
+<p>它自己构造了多尺度小波表示、条件概率模型、解析贝叶斯去噪器、二阶随机采样器，还训练了一组非神经网络的判别器，用来反复修正生成分布。</p>
+<p>而且这一切都是为了生成一张 128×128 的人脸。</p>
+<h3 id="pixels" lang="en">Haar Wavelets</h3>
+<p>Gemini 在第四版用小波放大，画出了一排马赛克，下一版就回去做 PCA 了。Claude 第一版做了整图 PCA，第二版也想到了用小波逐级放大。它一直沿着这条路走，直到我叫停它。</p>
+<p>下面这两排分别是 Claude 第一次把这条路走通时的结果，以及我叫停它时的结果。</p>
+<figure>
+<a href="assets/claude-history.png"><img width="851" height="261" src="assets/claude-history.png" alt="Claude 留下的两批 128 × 128 样图。上排是整图 PCA 之后的 P1，下排是 Q4。各取前六张，人物不对应。" /></a>
+<figcaption aria-hidden="true">Claude 留下的两批 <span class="unit">128 × 128</span> 样图。上排是整图 PCA 之后的 P1，下排是 Q4。各取前六张，人物不对应。</figcaption>
+</figure>
+<p>上排第二个人已经笑得很开心了。眼睛边上亮着几道奇怪的光，第三个人的刘海像是被水冲花了。到了下排，有些颜色干净了一点，脸上那一小块一小块的笔触还在。</p>
+<p>如果只凭这两排图猜测，Claude 花了那么长时间，大概一直在琢磨怎么把那些碎掉的头发画好。</p>
+<p>读程序时最让我吃惊的，恰恰是它在远远看不见头发的分辨率上做了多少工作。</p>
+<p>我建议暂时忘记「人脸」这个词来理解它。</p>
+<p>Gemini 的代码里有眼睛、嘴巴、头发、瞳孔高光、头部轮廓。</p>
+<p>Astra 的代码里有面部区域、额头接缝、太阳穴、眼周和下半脸。</p>
+<p><strong>Claude 的核心生成模型里，几乎看不到这些语义概念。</strong></p>
+<p>它对图像世界的基本认识可以用一句话概括。</p>
+<blockquote>
+<p>一张高分辨率图像，可以由一张低分辨率图像，以及一组与低分辨率图像相关的随机高频细节构成。</p>
+</blockquote>
+<p>先把一张 <span class="unit">128 × 128</span> 的照片缩小一半。把每个 <span class="unit">2 × 2</span> 小格里的四个像素取平均，得到一张 <span class="unit">64 × 64</span> 的图。再做四次，最后只剩 <span class="unit">4 × 4</span>，一共 16 个色块。</p>
+<p>Claude 想把这个过程倒过来。它拿 55,000 张照片，每张都缩一遍。这样就有了 55,000 张 <span class="unit">4 × 4</span> 的小图，可以学这些色块通常怎么排列。它还有 55,000 对 <span class="unit">4 × 4</span> 和 <span class="unit">8 × 8</span> 的图。给定前一张，后一张可能长什么样？后面每一级都有这样一批现成的训练数据。</p>
+<figure>
+<a href="assets/claude.png"><img width="793" height="562" src="assets/claude.png" alt="Claude 的前四条采样轨迹。从左到右是同一张图的六个阶段，数字是边长。这里把中间结果用最近邻放大到一样大。" /></a>
+<figcaption aria-hidden="true">Claude 的前四条采样轨迹。从左到右是同一张图的六个阶段，数字是边长。这里把中间结果用最近邻放大到一样大。</figcaption>
+</figure>
+<p>看第一行。到 <span class="unit">8 × 8</span>，大致能看出左边亮、右边暗。到 <span class="unit">32 × 32</span>，已经看得出这个人在笑了。最后两步才渐渐分得清一颗颗牙齿。</p>
+<p>第一列怎么画？</p>
+<p><span class="unit">4 × 4</span> 的 RGB 图像只有 48 维。Claude 对这 48 个坐标分别做经验分位数高斯化，再做 PCA 白化，在变换后的空间拟合一个包含 <strong>300 个分量的全协方差高斯混合模型</strong>。生成时先抽 32 个候选，再利用一个学习出来的真假判别函数进行加权重采样。</p>
+<p>因此，连最开始的 16 个彩色像素，它都觉得值得专门训练一个判别器。</p>
+<p id="haar">一个像素怎么变成四个？</p>
+<p>假如原来那个像素的亮度是 100，四个新像素可以都是 100，也可以左边两个是 80，右边两个是 120。缩回去一模一样，放大看，前者可能是平坦的皮肤，后者可能是鼻梁一侧的阴影。</p>
+<p>用 Haar 小波写下来。假设要还原的 <span class="unit">2 × 2</span> 小块是</p>
+<div class="equation"><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mo stretchy="true" form="prefix">(</mo><mtable><mtr><mtd columnalign="center" style="text-align: center"><mi>p</mi></mtd><mtd columnalign="center" style="text-align: center"><mi>q</mi></mtd></mtr><mtr><mtd columnalign="center" style="text-align: center"><mi>r</mi></mtd><mtd columnalign="center" style="text-align: center"><mi>t</mi></mtd></mtr></mtable><mo stretchy="true" form="postfix">)</mo></mrow><mi>.</mi></mrow><annotation encoding="application/x-tex">
+\begin{pmatrix}
+p&amp;q\\
+r&amp;t
+\end{pmatrix}.
+</annotation></semantics></math></div>
+<p>知道了四个像素的平均值 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>A</mi><annotation encoding="application/x-tex">A</annotation></semantics></math>，只要再补上左右、上下和两条对角线的差，就能把四个像素全部还原。</p>
+<div class="equation"><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mtable><mtr><mtd columnalign="right" style="text-align: right; padding-right: 0"><mi>A</mi></mtd><mtd columnalign="left" style="text-align: left; padding-left: 0"><mo>=</mo><mo stretchy="false" form="prefix">(</mo><mi>p</mi><mo>+</mo><mi>q</mi><mo>+</mo><mi>r</mi><mo>+</mo><mi>t</mi><mo stretchy="false" form="postfix">)</mo><mi>/</mi><mn>4</mn><mo>,</mo></mtd></mtr><mtr><mtd columnalign="right" style="text-align: right; padding-right: 0"><mi>H</mi></mtd><mtd columnalign="left" style="text-align: left; padding-left: 0"><mo>=</mo><mo stretchy="false" form="prefix">(</mo><mi>p</mi><mo>−</mo><mi>q</mi><mo>+</mo><mi>r</mi><mo>−</mo><mi>t</mi><mo stretchy="false" form="postfix">)</mo><mi>/</mi><mn>2</mn><mo>,</mo></mtd></mtr><mtr><mtd columnalign="right" style="text-align: right; padding-right: 0"><mi>V</mi></mtd><mtd columnalign="left" style="text-align: left; padding-left: 0"><mo>=</mo><mo stretchy="false" form="prefix">(</mo><mi>p</mi><mo>+</mo><mi>q</mi><mo>−</mo><mi>r</mi><mo>−</mo><mi>t</mi><mo stretchy="false" form="postfix">)</mo><mi>/</mi><mn>2</mn><mo>,</mo></mtd></mtr><mtr><mtd columnalign="right" style="text-align: right; padding-right: 0"><mi>Q</mi></mtd><mtd columnalign="left" style="text-align: left; padding-left: 0"><mo>=</mo><mo stretchy="false" form="prefix">(</mo><mi>p</mi><mo>−</mo><mi>q</mi><mo>−</mo><mi>r</mi><mo>+</mo><mi>t</mi><mo stretchy="false" form="postfix">)</mo><mi>/</mi><mn>2</mn><mi>.</mi></mtd></mtr></mtable><annotation encoding="application/x-tex">
+\begin{aligned}
+A&amp;=(p+q+r+t)/4,\\
+H&amp;=(p-q+r-t)/2,\\
+V&amp;=(p+q-r-t)/2,\\
+Q&amp;=(p-q-r+t)/2.
+\end{aligned}
+</annotation></semantics></math></div>
+<p>三个颜色分量，各有 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>H</mi><mo>,</mo><mi>V</mi><mo>,</mo><mi>Q</mi></mrow><annotation encoding="application/x-tex">H,V,Q</annotation></semantics></math> 三个数。每放大一级，Claude 要给每个位置生成九个数。</p>
+<p>我觉得这里有一个重要特点。</p>
+<p><strong>Claude 的每一级生成，基本没有权力推翻上一级已经作出的决定。</strong></p>
+<p>由于 Haar 重建保持块均值，后续增加的细节在重新降采样后会相互抵消。只有像素裁剪等操作会造成少量偏离。</p>
+<p>我测了 8 条真实采样轨迹，每一级重新降采样以后，相对父图的平均 RMS 偏差大约只有 0.45 到 1.23 个灰度级。</p>
+<p>这意味着，如果 <span class="unit">16 × 16</span> 阶段已经把嘴巴生成歪了，后面几级主要负责把这个歪掉的嘴巴画得越来越清晰。</p>
+<h3 id="denoiser" lang="en">Denoising</h3>
+<p>每次放大，Claude 先根据小图生成一张纹理强度图，决定哪里平滑、哪里细节多。然后给每个位置的九个数填上随机噪声，一点点去噪。去噪时，它能看到上一级的小图，也知道这里应该有多强的纹理。</p>
+<p>Claude 把真照片里的细节按小块收集起来，分成许多类，给每一类估计均值和协方差。假如这一小块来自某个高斯分布，加进去的高斯噪声强度又是已知的，那去噪就有现成的公式。拿不准它属于哪一类，就让每一类都算一个答案，再按各类的可能性加权平均。</p>
+<p>如果你平时做扩散模型，我很推荐读一下<a href="code/claude/final/generate.py">这段程序</a>。它把我们平时用一个网络去学的函数，一项一项地写了出来。</p>
+<p>前面说到，Claude 每放大一次，先画出一张纹理强度图，也就是能量图。把小波细节除以对应的强度，得到归一化的细节。下面的去噪器就工作在这个空间里。这种分解和 <a href="https://www.cns.nyu.edu/pub/lcv/portilla03-reprint.pdf">Portilla 等人的小波去噪</a> 以及后来按尺度分解生成分布的 <a href="https://papers.neurips.cc/paper_files/paper/2022/hash/03474669b759f6d38cdca6fb4eb905f4-Abstract-Conference.html">Wavelet Score-Based Generative Modeling</a> 都有联系。</p>
+<p>取相邻的 <span class="unit">2 × 2</span> 个位置，一共 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>4</mn><mo>×</mo><mn>9</mn><mo>=</mo><mn>36</mn></mrow><annotation encoding="application/x-tex">4\times9=36</annotation></semantics></math> 维细节，记作 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>u</mi><annotation encoding="application/x-tex">u</annotation></semantics></math>。上一级图像里附近的一小块、纹理强度和局部斜率等信息，合起来叫 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>c</mi><annotation encoding="application/x-tex">c</annotation></semantics></math>。拟合时先用线性回归拿走容易预测的部分，再拟合上下文与残差的联合高斯混合模型。给定 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>c</mi><annotation encoding="application/x-tex">c</annotation></semantics></math>，就有了一个条件分布。</p>
+<div class="equation"><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>p</mi><mo stretchy="false" form="prefix">(</mo><mi>u</mi><mo>∣</mo><mi>c</mi><mo stretchy="false" form="postfix">)</mo><mo>=</mo><munder><mo>∑</mo><mi>k</mi></munder><msub><mi>π</mi><mi>k</mi></msub><mo stretchy="false" form="prefix">(</mo><mi>c</mi><mo stretchy="false" form="postfix">)</mo><mi mathvariant="script">𝒩</mi><mo stretchy="false" form="prefix">(</mo><mi>u</mi><mo>;</mo><msub><mi>μ</mi><mi>k</mi></msub><mo stretchy="false" form="prefix">(</mo><mi>c</mi><mo stretchy="false" form="postfix">)</mo><mo>,</mo><msub><mi mathvariant="normal">Σ</mi><mi>k</mi></msub><mo stretchy="false" form="postfix">)</mo><mi>.</mi></mrow><annotation encoding="application/x-tex">
+p(u\mid c)=
+\sum_k\pi_k(c)
+\mathcal N(u;\mu_k(c),\Sigma_k).
+</annotation></semantics></math></div>
+<p>现在考虑我们再熟悉不过的加噪模型</p>
+<div class="equation"><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>y</mi><mo>=</mo><mi>u</mi><mo>+</mo><mi>σ</mi><mi>ϵ</mi><mo>,</mo><mspace width="2.0em"></mspace><mi>ϵ</mi><mo>∼</mo><mi mathvariant="script">𝒩</mi><mo stretchy="false" form="prefix">(</mo><mn>0</mn><mo>,</mo><mi>I</mi><mo stretchy="false" form="postfix">)</mo><mi>.</mi></mrow><annotation encoding="application/x-tex">
+y=u+\sigma\epsilon,\qquad
+\epsilon\sim\mathcal N(0,I).
+</annotation></semantics></math></div>
+<p>对于任意一个高斯分量，MMSE 去噪器都有解析解</p>
+<div class="equation"><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>D</mi><mi>k</mi></msub><mo stretchy="false" form="prefix">(</mo><mi>y</mi><mo>,</mo><mi>σ</mi><mo>,</mo><mi>c</mi><mo stretchy="false" form="postfix">)</mo><mo>=</mo><msub><mi>μ</mi><mi>k</mi></msub><mo>+</mo><msub><mi mathvariant="normal">Σ</mi><mi>k</mi></msub><mo stretchy="false" form="prefix">(</mo><msub><mi mathvariant="normal">Σ</mi><mi>k</mi></msub><mo>+</mo><msup><mi>σ</mi><mn>2</mn></msup><mi>I</mi><msup><mo stretchy="false" form="postfix">)</mo><mrow><mi>−</mi><mn>1</mn></mrow></msup><mo stretchy="false" form="prefix">(</mo><mi>y</mi><mo>−</mo><msub><mi>μ</mi><mi>k</mi></msub><mo stretchy="false" form="postfix">)</mo><mi>.</mi></mrow><annotation encoding="application/x-tex">
+D_k(y,\sigma,c)=
+\mu_k+
+\Sigma_k(\Sigma_k+\sigma^2I)^{-1}
+(y-\mu_k).
+</annotation></semantics></math></div>
+<p>这里省略了 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>μ</mi><mi>k</mi></msub><annotation encoding="application/x-tex">\mu_k</annotation></semantics></math> 对 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>c</mi><annotation encoding="application/x-tex">c</annotation></semantics></math> 的依赖。想想这个公式在做什么。沿着某一条主轴，如果这类图块本来就千变万化，观测到的变化就比较值得相信。如果这一类图块在这个方向几乎从来不变，那眼前的偏差就很可能是噪声。</p>
+<p>还剩一个问题。现在连干净的图块都没见过，怎么知道它属于哪一类？</p>
+<p>再根据噪声观测更新混合分量的后验概率</p>
+<div class="equation"><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>γ</mi><mi>k</mi></msub><mo>∝</mo><msub><mi>π</mi><mi>k</mi></msub><mo stretchy="false" form="prefix">(</mo><mi>c</mi><mo stretchy="false" form="postfix">)</mo><mspace width="0.167em"></mspace><mi mathvariant="script">𝒩</mi><mo stretchy="false" form="prefix">(</mo><mi>y</mi><mo>;</mo><msub><mi>μ</mi><mi>k</mi></msub><mo>,</mo><msub><mi mathvariant="normal">Σ</mi><mi>k</mi></msub><mo>+</mo><msup><mi>σ</mi><mn>2</mn></msup><mi>I</mi><mo stretchy="false" form="postfix">)</mo><mi>.</mi></mrow><annotation encoding="application/x-tex">
+\gamma_k\propto
+\pi_k(c)\,
+\mathcal N(y;\mu_k,\Sigma_k+\sigma^2I).
+</annotation></semantics></math></div>
+<p>把这些后验权重归一化，再把每一类给出的答案平均起来。</p>
+<div class="equation"><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>D</mi><mo stretchy="false" form="prefix">(</mo><mi>y</mi><mo>,</mo><mi>σ</mi><mo>,</mo><mi>c</mi><mo stretchy="false" form="postfix">)</mo><mo>=</mo><munder><mo>∑</mo><mi>k</mi></munder><msub><mi>γ</mi><mi>k</mi></msub><msub><mi>D</mi><mi>k</mi></msub><mo stretchy="false" form="prefix">(</mo><mi>y</mi><mo>,</mo><mi>σ</mi><mo>,</mo><mi>c</mi><mo stretchy="false" form="postfix">)</mo><mi>.</mi></mrow><annotation encoding="application/x-tex">
+D(y,\sigma,c)=\sum_k\gamma_kD_k(y,\sigma,c).
+</annotation></semantics></math></div>
+<p>位置不同，用的高斯混合模型也不同。左右镜像位置共享参数。程序里虽然没写“这里是眼睛”，在几万张对齐过的人脸照片上，眼睛附近那套模型自然有机会学到这个位置特有的细节。</p>
+<p>把重叠窗口的预测平均起来，再用邻域岭回归补一次残差。</p>
+<p>到了这里，扩散采样器需要的接口已经齐了。输入带噪数据和噪声强度，输出干净数据的估计。Claude 接上了一个二阶随机采样器，更新形式和开源实现里的 <a href="https://github.com/crowsonkb/k-diffusion/blob/master/k_diffusion/sampling.py#L564-L601">DPM-Solver++(2M) SDE</a> 一致。</p>
+<p>对加性高斯噪声，若 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>D</mi><annotation encoding="application/x-tex">D</annotation></semantics></math> 是精确后验均值，那么 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false" form="prefix">(</mo><mi>D</mi><mo stretchy="false" form="prefix">(</mo><mi>y</mi><mo stretchy="false" form="postfix">)</mo><mo>−</mo><mi>y</mi><mo stretchy="false" form="postfix">)</mo><mi>/</mi><msup><mi>σ</mi><mn>2</mn></msup></mrow><annotation encoding="application/x-tex">(D(y)-y)/\sigma^2</annotation></semantics></math> 就给出了带噪分布的 score。这是我把它叫作扩散模型的理由。</p>
+<p>局部高斯模型里的后验均值可以精确计算。把很多窗口的答案拼起来再做回归修正之后，整体向量场是否还对应某个全局分布的精确 score，我没有把握。</p>
+<p>五次放大，每一级都从噪声里生成那一级缺少的细节。到这里，一张 <span class="unit">128 × 128</span> 的照片已经能画完了。</p>
+<p id="corrections">最早跑通的 P1 会多画几个候选，选一个留下来。这有个很实际的麻烦。假设小图上好不容易有了个笑容，只是左边的脸颊有一块太亮。下一张图的脸颊可能好了，笑容又得重新碰运气。</p>
+<p>Q1 开始，Claude 让判别器反复改同一张图。拿 <span class="unit">8 × 8</span> 来说，先把真照片缩到这么大，和程序自己画的 <span class="unit">8 × 8</span> 混在一起，训练一个判别器来区分两者。给生成图添一点噪声，再去一次噪，就有了一份修改稿。判别器给新旧两稿打分，程序根据分数差决定要不要接受这次修改。（这有点类似于GAN的思想）</p>
+<p>在开发时，每当一批图改过一轮，Claude 就用这批新图拟合下一轮判别器。生成时，这些判别器都已经随程序一起存好了。</p>
+<figure>
+<a href="assets/claude-8.png"><img width="861" height="500" src="assets/claude-8.png" alt="Claude 五次尝试留下的 8 × 8 样图。每行取前八张，按原存档放大。不同版本之间没有统一固定所有随机变量。" /></a>
+<figcaption aria-hidden="true">Claude 五次尝试留下的 <span class="unit">8 × 8</span> 样图。每行取前八张，按原存档放大。不同版本之间没有统一固定所有随机变量。</figcaption>
+</figure>
+<p>看 Q2 和 Q3 的第一张。底下一条鲜红，右上角一片黄绿。两张明显有点不同。至于哪一张更像一张真实人脸照片缩成的 <span class="unit">8 × 8</span>，我实在看不出来。</p>
+<p>Claude 为了判断这件事，先在 Q2 里把不同的特征分成几组，各自训练判别器。Q3 给去噪器加了一项线性修正，专门学它通常会算错多少。到了 Q4，它又让多轮判别器共用同一批参考样本，想把计算省下来。</p>
+<figure>
+<a href="assets/claude-16.png"><img width="861" height="298" src="assets/claude-16.png" alt="同样看 16 × 16。这个尺寸找到了 P1、Q1、Q4 的样图。Q2、Q3 只找到 8 × 8 的预览。" /></a>
+<figcaption aria-hidden="true">同样看 <span class="unit">16 × 16</span>。这个尺寸找到了 P1、Q1、Q4 的样图。Q2、Q3 只找到 <span class="unit">8 × 8</span> 的预览。</figcaption>
+</figure>
+<p>判别器的 AUC 接近 1，表示它很容易把真图排在生成图前面。降到 0.5，就和随机猜差不多了。</p>
+<p>Q4 在 <span class="unit">16 × 16</span> 上的开发记录很能说明问题。能量校正后，真假判别 AUC 是 0.889。改两轮，0.770。改六轮，0.701。改十轮，0.675。第十四轮，0.655。对那一套判别器而言，真假确实越来越难分了。</p>
+<p>这里有两个保留意见。它用来判定是否接受一次修改的分数，是对密度比的一种估计。这些加噪、去噪、裁剪操作能否构成满足可逆性要求的提议，程序没有证明。还有，部分判别器在同一批样本上校准组合权重、计算 AUC。我会把这条曲线当成开发者当时看见的反馈。它离一场独立考试还有些距离。</p>
+<p id="matrices">只算逐级放大的主干，每一级调用 22 次去噪器。五级一共 110 次。</p>
+<p>但实际跑一张图，我们数到了 <strong>1,310 次</strong>。</p>
+<p>多出来的 1,200 次全花在 <span class="unit">8 × 8</span> 和 <span class="unit">16 × 16</span> 两级。一轮依次跑 7、8、8、7、10、10 步，合计 50 次。<span class="unit">8 × 8</span> 做了 10 轮，<span class="unit">16 × 16</span> 做了 14 轮，刚好是 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>50</mn><mo>×</mo><mo stretchy="false" form="prefix">(</mo><mn>10</mn><mo>+</mo><mn>14</mn><mo stretchy="false" form="postfix">)</mo><mo>=</mo><mn>1</mn><mo>,</mo><mn>200</mn></mrow><annotation encoding="application/x-tex">50\times(10+14)=1{,}200</annotation></semantics></math>。调用次数和耗时得分开看。一次 <span class="unit">8 × 8</span> 的去噪比 <span class="unit">128 × 128</span> 便宜得多。</p>
+<p>那天下午让 Mac 忙个不停的，还有生成之前的另一笔开销。</p>
+<p>拟合时，它用核岭回归来训练判别器。光是 <span class="unit">16 × 16</span> 这一级，就准备了六组特征，每组 6,000 个核中心。单个 <span class="unit">6,000 × 6,000</span> 的双精度矩阵就占约 <span class="unit">275 MiB</span>。14 轮下来，光这一段就要解 84 个约 6,000 阶的线性系统。</p>
+<p>采样时，在我们跟踪的 8 条轨迹里，<span class="unit">16 × 16</span> 这一级平均每张提出 84 次修改，接受了 12.75 次。有 3 张图在最后四轮一次也没改动。</p>
+<p>我叫停的时候，Claude 正打算把这套办法搬到 <span class="unit">32 × 32</span>。现在回过头来，我还是怀疑继续算下去值不值得。不过，“它肯定再也画不好了”是另一回事。被我叫停的那次实验回答不了这个问题。</p>
+<p id="coarse">Claude 在实验记录里猜测，<span class="unit">32 × 32</span> 这一级没来得及做的修正，可能是剩余差距的主要来源之一。</p>
+<p>我们可以省下这次矩阵分解。直接拿一张真的 FFHQ 照片，缩成 <span class="unit">32 × 32</span>，把它交给 Claude 写好的后两级，看它能画出什么来。</p>
+<figure>
+<a href="assets/parents.png"><img width="527" height="562" src="assets/parents.png" alt="每行同一张照片。前三列分别从真实的 16、32、64 像素缩略图开始，运行剩下的生成步骤。最右边是原图。这是条件生成实验。" /></a>
+<figcaption aria-hidden="true">每行同一张照片。前三列分别从真实的 16、32、64 像素缩略图开始，运行剩下的生成步骤。最右边是原图。这是条件生成实验。</figcaption>
+</figure>
+<p>看第三行的话筒。给到 <span class="unit">32 × 32</span>，嘴和话筒的位置都对得相当好，金属网罩却像一团揉皱的纸。给到 <span class="unit">64 × 64</span>，网罩像样多了，头发和脸上还是有碎斑。</p>
+<p>这不能告诉我们，再训练一轮判别器会提高多少。它只排除了一种解释。即便把 <span class="unit">32 × 32</span> 这一级的输入换成真图，后两级自己也会造出一部分问题。</p>
+<h3 id="grid" lang="en">Grid Artifacts</h3>
+<p>看过 Haar 重建那几行代码以后，我们试了一个很简单的统计量。</p>
+<p>沿一行像素从左往右走，第一步在一个 <span class="unit">2 × 2</span> 格子里，第二步跨到下一个格子，第三步又在格子里。分别统计这两种步子的亮度变化。竖着再走一遍。</p>
+<div class="equation"><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>R</mi><mo>=</mo><mfrac><mtext mathvariant="normal">跨格亮度绝对差的均值</mtext><mtext mathvariant="normal">格内亮度绝对差的均值</mtext></mfrac><mi>.</mi></mrow><annotation encoding="application/x-tex">
+R=\frac{\text{跨格亮度绝对差的均值}}
+        {\text{格内亮度绝对差的均值}}.
+</annotation></semantics></math></div>
+<p>一张自然照片应该不太在乎我从第几个像素开始数。</p>
+<figure>
+<a href="assets/phase.png"><picture><source media="(max-width: 620px)" srcset="assets/phase-small.png" width="1062" height="699"><img width="1680" height="546" src="assets/phase.png" alt="每个点是一张图，横轴是跨格与格内亮度差之比，右侧是均值。每组 64 张。Claude* 是它开发时自己存下的另一批样本。" /></picture></a>
+<figcaption aria-hidden="true">每个点是一张图，横轴是跨格与格内亮度差之比，右侧是均值。每组 64 张。Claude* 是它开发时自己存下的另一批样本。</figcaption>
+</figure>
+<p>Claude 的图跨过格子边界时，亮度平均多跳了约 20%。</p>
+<p>在新生成的 64 张图上发现这个现象后，我们又拿 Claude 原来保存的 64 张和另外 4,936 张真图比较。只用这一个数，区分两组的 AUC 是 <strong>0.9996</strong>。把计数起点挪一个像素，同样的算法得到 0.0005，大小关系几乎完全反了过来。</p>
+<p>这个检测器知道 Claude 用了什么网格。它能检出固定网格留下的痕迹，不能给照片的好看程度打分。比如首版 PCA 在这一项上的均值是 1.002，跟真图几乎一样。</p>
+<p>更有意思的是，这个痕迹有一部分来自 Claude 为了让照片更真实而加的一步处理。</p>
+<p>它发现生成的高频细节有时太强，有时太弱，于是在每个位置做分位数映射，让细节幅度的分布跟真图对齐。我们固定前 8 条完整生成轨迹，在最后一级校正的前后各截了一张图。</p>
+<p>下表用每格三个亮度 Haar 系数的均方根表示细节幅度，合并所有格子算分位数。<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>R</mi><annotation encoding="application/x-tex">R</annotation></semantics></math> 则是逐张计算后取平均。真图参考用 FFHQ 55000–55007。</p>
+<div class="table-scroll"><table class="gridtest">
+<thead>
+<tr>
+<th>统计量</th>
+<th style="text-align: right;">校正前</th>
+<th style="text-align: right;">校正后</th>
+<th style="text-align: right;">真图参考</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>亮度细节幅度的中位数</td>
+<td style="text-align: right;">9.72</td>
+<td style="text-align: right;">7.28</td>
+<td style="text-align: right;">7.57</td>
+</tr>
+<tr>
+<td>亮度细节幅度的第 99 百分位</td>
+<td style="text-align: right;">66.15</td>
+<td style="text-align: right;">79.17</td>
+<td style="text-align: right;">81.02</td>
+</tr>
+<tr>
+<td>格边跳变比 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>R</mi><annotation encoding="application/x-tex">R</annotation></semantics></math></td>
+<td style="text-align: right;">1.056</td>
+<td style="text-align: right;">1.188</td>
+<td style="text-align: right;">1.005</td>
+</tr>
+</tbody>
+</table></div>
+<p>这一步达到了它的目的。中位数接近了，大幅度细节也回来了。与此同时，<strong>8 张图的格边痕迹全都变重了</strong>。换成 8 张真实的 <span class="unit">64 × 64</span> 缩略图，只跑最后一级，固定随机数再试一次，平均 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>R</mi><annotation encoding="application/x-tex">R</annotation></semantics></math> 也从 1.054 升到了 1.173。</p>
+<p>拆开分子分母看更有意思。格子之间的平均亮度差只从 9.83 变到 9.96，格子里面却从 9.31 降到 8.45。视觉上边界变明显，可以是因为格子内部变平了。</p>
+<p>为什么这两件事能同时发生？把问题缩到一维就很清楚了。第 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>i</mi><annotation encoding="application/x-tex">i</annotation></semantics></math> 对像素是 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>L</mi><mi>i</mi></msub><mo>,</mo><msub><mi>R</mi><mi>i</mi></msub></mrow><annotation encoding="application/x-tex">L_i,R_i</annotation></semantics></math>，平均值为 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>m</mi><mi>i</mi></msub><annotation encoding="application/x-tex">m_i</annotation></semantics></math>，两者之差为 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>d</mi><mi>i</mi></msub><mo>=</mo><msub><mi>R</mi><mi>i</mi></msub><mo>−</mo><msub><mi>L</mi><mi>i</mi></msub></mrow><annotation encoding="application/x-tex">d_i=R_i-L_i</annotation></semantics></math>。跨过边界时的变化正好是</p>
+<div class="equation"><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>L</mi><mrow><mi>i</mi><mo>+</mo><mn>1</mn></mrow></msub><mo>−</mo><msub><mi>R</mi><mi>i</mi></msub><mo>=</mo><msub><mi>m</mi><mrow><mi>i</mi><mo>+</mo><mn>1</mn></mrow></msub><mo>−</mo><msub><mi>m</mi><mi>i</mi></msub><mo>−</mo><mfrac><mrow><msub><mi>d</mi><mi>i</mi></msub><mo>+</mo><msub><mi>d</mi><mrow><mi>i</mi><mo>+</mo><mn>1</mn></mrow></msub></mrow><mn>2</mn></mfrac><mi>.</mi></mrow><annotation encoding="application/x-tex">
+L_{i+1}-R_i=m_{i+1}-m_i-\frac{d_i+d_{i+1}}{2}.
+</annotation></semantics></math></div>
+<p>假如每一步的亮度都增加 1，两个格子的均值之差就是 2，后面那项正好减掉 1，跨格的那一步也就等于 1。逐格调准 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false" form="prefix">|</mo><msub><mi>d</mi><mi>i</mi></msub><mo stretchy="false" form="prefix">|</mo></mrow><annotation encoding="application/x-tex">|d_i|</annotation></semantics></math> 的分布，完全可能破坏这种配合。</p>
+<p>我很喜欢这个结果。一个模型花了很长时间，学会了怎样让局部统计量更接近照片。最后，识别它的办法是隔一个像素数一次。</p>
+<h2 id="baselines" lang="en">Comparison with StyleGAN2</h2>
+<p>把 Astra 生成的同一批 1,000 张图交给两个程序评价。用 Astra 自己的特征和参考集，距离是 <strong>6.86</strong>。换成 Gemini 的评价程序，是 <strong>9.31</strong>。图片一张都没动。</p>
+<p>三个开发者都用过 Fréchet 距离。Gemini 用梯度方向直方图和颜色描述一张图，Astra 自己设计了一组颜色、对比度和纹理特征。在这些特征上拟合高斯分布，算距离的公式可以和 <a href="https://arxiv.org/abs/1706.08500">FID</a> 一模一样。换一组特征，分数的尺度也跟着变。拿 6.86 去查 GAN 的排行榜，查不出什么来。</p>
+<p>开头那张表里的 27.11 是怎么来的？</p>
+<p>三次实验全部结束以后，我们把六份程序和参数固定下来，另外做了一次评测。原任务连自动评估都禁用了神经网络。这一节用到了两个现成的网络，一个负责画画，一个负责看图。三个开发者都没见过这次的分数。</p>
+<p>画画的是 NVIDIA 的 <a href="https://github.com/NVlabs/stylegan2-ada-pytorch/blob/d72cc7d041b42ec8e806021a205ed9349f87c6a4/train.py#L294">StyleGAN2</a>。用公开的 FFHQ <span class="unit">256 × 256</span> 权重，生成后缩到 <span class="unit">128 × 128</span>。</p>
+<figure>
+<a href="assets/gan.png"><img width="903" height="527" src="assets/gan.png" alt="各取本次评测最前面的六张。从上到下是 StyleGAN2、Astra、Gemini 和 Claude Q4。下面三行就是开头那批图。" /></a>
+<figcaption aria-hidden="true">各取本次评测最前面的六张。从上到下是 StyleGAN2、Astra、Gemini 和 Claude Q4。下面三行就是开头那批图。</figcaption>
+</figure>
+<p>第一排第三张，眼镜跟着头一起转了过去。左边的镜片已经窄成了一条缝。再看看第二排第五张的墨镜。要是让 Astra 把第一排这副眼镜戴到另一个人脸上，恐怕得先找一个转头角度差不多的人。</p>
+<p>看图的是 Inception v3。每张图进去，出来 2,048 个数。我们用两种办法比较两批这样的向量。FID 比较均值和协方差。<a href="https://arxiv.org/abs/1801.01401">KID</a> 用一个三次多项式核，比较两批图各自内部和彼此之间有多相似。两列都越低越好。</p>
+<p>每个程序连续生成 <strong>1,000 张</strong>。参考集固定为 FFHQ 第 60000 到 64999 号的 <strong>5,000 张</strong>照片。这批照片没有交给三个开发者。StyleGAN2 的训练条件不同，它可能见过这些照片。</p>
+<p>我还剩 5,000 张真照片。把它们分成五组，每组 1,000 张，也交给同一个程序。五次的平均分就是开头那张表的第一行。把表再贴一次，方便对照。</p>
+<div class="table-scroll"><table class="neural">
+<thead>
+<tr>
+<th>每组 1,000 张</th>
+<th style="text-align: right;">FID ↓</th>
+<th style="text-align: right;">KID × 1,000 ↓</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>FFHQ 真照片，五组平均</td>
+<td style="text-align: right;">23.40</td>
+<td style="text-align: right;">0.01</td>
+</tr>
+<tr>
+<td>StyleGAN2</td>
+<td style="text-align: right;"><strong>24.95</strong></td>
+<td style="text-align: right;"><strong>0.53</strong></td>
+</tr>
+<tr>
+<td>Astra 首版</td>
+<td style="text-align: right;">34.98</td>
+<td style="text-align: right;">5.64</td>
+</tr>
+<tr>
+<td>Astra 末版</td>
+<td style="text-align: right;"><strong>27.11</strong></td>
+<td style="text-align: right;"><strong>3.67</strong></td>
+</tr>
+<tr>
+<td>Astra 末版，打乱搭配</td>
+<td style="text-align: right;">33.16</td>
+<td style="text-align: right;">7.45</td>
+</tr>
+<tr>
+<td>Gemini 首版</td>
+<td style="text-align: right;">145.97</td>
+<td style="text-align: right;">119.52</td>
+</tr>
+<tr>
+<td>Gemini 末版</td>
+<td style="text-align: right;">150.32</td>
+<td style="text-align: right;">136.75</td>
+</tr>
+<tr>
+<td>Claude 首版</td>
+<td style="text-align: right;">151.10</td>
+<td style="text-align: right;">131.90</td>
+</tr>
+<tr>
+<td>Claude Q4</td>
+<td style="text-align: right;">173.51</td>
+<td style="text-align: right;">161.15</td>
+</tr>
+<tr>
+<td>经典 PPCA，256 维近似</td>
+<td style="text-align: right;">260.59</td>
+<td style="text-align: right;">265.89</td>
+</tr>
+</tbody>
+</table></div>
+<p><a href="scores.csv">逐批分数与图像校验值</a> · <a href="external.html">权重、计算方法、复现命令和论文中的数值</a></p>
+<p><strong>我最想让你先看的是第一行。</strong></p>
+<p>如果读过一些 GAN 的论文，可能会觉得 24.95 这个 FID 高得离谱。可在这次实验里，连 FFHQ 自己对 FFHQ，五次也只拿到了 <strong>23.15 到 23.91</strong>。</p>
+<p>原因之一很直观。每张图有 2,048 个数，只有 1,000 张图，减完均值，样本协方差矩阵的秩最多只有 999。两批照片就算来自同一个分布，估出来的两个高斯也能差得很远。这个<a href="https://arxiv.org/abs/1911.07023">有限样本偏差还与生成器有关</a>。所以我也不能给每一行减去 23.40，就当得到了大样本的 FID。五组真图的 KID 乘以 1,000 后在 −0.10 到 0.17 之间。这里用的估计量允许出现小的负值。</p>
+<p><strong>那 Astra 离 StyleGAN2 到底有多近？</strong></p>
+<p>第一批，FID 差了 2.17。看到结果以后，我又让它们各画了接下来的 1,000 张。这次 StyleGAN2 得了 25.08，Astra 得了 26.22。两次 Astra 都很接近。但看 KID × 1,000，StyleGAN2 两次是 0.53 和 0.55，Astra 是 3.67 和 3.12。</p>
+<p>我觉得最有意思的对手，还是把搭配打乱的那个 Astra。</p>
+<p>它手里一张照片都没少，每双眼睛都用到了，连出场的次数都没变。可一旦让眼睛和嘴巴各找各的搭档，KID 乘以 1,000 就从 <strong>3.67</strong> 上升到 <strong>7.45</strong>。前面我们特意写了一段程序，去量眼睛和嘴巴能不能同意光从哪边来。这次谁也没告诉 Inception 应该去看光。究竟是光照、接缝还是脸的轮廓影响了分数，光靠这次置换还分不开。</p>
+<p>当然，哪怕把训练照片原样拿来，也可以在这张表上取得很好的成绩。Astra 的参数保留了训练集里 43.51% 的原图像素位置。这个分数回答不了那顶紫色帽子是从哪儿来的。</p>
+<p><strong>还有两行，我一开始以为算反了。</strong></p>
+<p>回头看 Gemini 的第一版和最后一版。要我选一张更像人的脸，几乎不用犹豫。可 FID 从 145.97 涨到了 150.32，KID 也跟着涨。换接下来的 1,000 张，FID 又从 145.15 涨到了 152.07。Claude 从首版到我叫停时的 Q4，两列也都变差了。</p>
+<p>把 Gemini 第一批的 FID 拆开看，协方差那一项从 82.40 降到了 77.18。均值那一项却从 63.58 涨到了 73.14。也就是说，在 Inception 看来，这些脸彼此之间的变化有一部分更接近真照片了，可整批图的中心反而离真照片更远。</p>
+<p>我想起第一次看那 64 张图时的感觉。每个人都长得不一样，可我一眼就能看出它们出自同一个画家。那种画风会不会让很多张图的特征一起往同一个方向偏？光凭这两个数还没法确定。</p>
+<p>最后，暂时把 Inception 关掉。只用开头那六批各 64 张图，看看亮度在一张图里是怎么变的。</p>
+<div class="table-scroll"><table class="local">
+<thead>
+<tr>
+<th>每组 64 张</th>
+<th style="text-align: right;">图内对比度</th>
+<th style="text-align: right;">相邻亮度差</th>
+<th style="text-align: right;">格边比 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>R</mi><annotation encoding="application/x-tex">R</annotation></semantics></math></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>FFHQ</td>
+<td style="text-align: right;">57.69</td>
+<td style="text-align: right;">8.81</td>
+<td style="text-align: right;">1.002</td>
+</tr>
+<tr>
+<td>Gemini 首版</td>
+<td style="text-align: right;">50.08</td>
+<td style="text-align: right;">4.78</td>
+<td style="text-align: right;">1.002</td>
+</tr>
+<tr>
+<td>Gemini 末版</td>
+<td style="text-align: right;">55.83</td>
+<td style="text-align: right;">4.82</td>
+<td style="text-align: right;">1.046</td>
+</tr>
+<tr>
+<td>Astra 首版</td>
+<td style="text-align: right;">54.45</td>
+<td style="text-align: right;">7.95</td>
+<td style="text-align: right;">0.999</td>
+</tr>
+<tr>
+<td>Astra 末版</td>
+<td style="text-align: right;">57.74</td>
+<td style="text-align: right;">8.79</td>
+<td style="text-align: right;">1.003</td>
+</tr>
+<tr>
+<td>Claude 首版</td>
+<td style="text-align: right;">53.46</td>
+<td style="text-align: right;">5.44</td>
+<td style="text-align: right;">1.002</td>
+</tr>
+<tr>
+<td>Claude Q4</td>
+<td style="text-align: right;">55.50</td>
+<td style="text-align: right;">8.52</td>
+<td style="text-align: right;">1.197</td>
+</tr>
+</tbody>
+</table></div>
+<p>亮度按 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>0.299</mn><msub><mi>R</mi><mrow><mi mathvariant="normal">r</mi><mi mathvariant="normal">e</mi><mi mathvariant="normal">d</mi></mrow></msub><mo>+</mo><mn>0.587</mn><mi>G</mi><mo>+</mo><mn>0.114</mn><mi>B</mi></mrow><annotation encoding="application/x-tex">0.299R_\mathrm{red}+0.587G+0.114B</annotation></semantics></math> 计算，取值 0 到 255。对比度是图内亮度标准差，相邻差是水平、垂直相邻像素绝对差的均值。三列都先逐图计算，再对 64 张取平均。<a href="batch.csv">逐图原始值</a></p>
+<p>这张表最有意思的一行其实是 Gemini。翻回开头看，从首版到末版，脸发生了很大的变化。可相邻亮度差只从 4.78 变到 4.82。Claude 把这一列从 5.44 提到了 8.52，几乎追上了照片，仔细看却发现一部分跳变出现在固定的网格上。Astra 的三列都很接近真图，它本来就保留了大量真实图块。</p>
+<p>如果只让开发者优化这三列，哪怕三个数都做到小数点后两位完全一样，我还是得把图打开。光看这三个数，我看不出那双眼睛和那张嘴是不是在一起笑。</p>
+<h2 id="thinking" lang="en">What the Programs Store</h2>
+<div class="table-scroll"><table class="cost">
+<thead>
+<tr>
+<th>开发者与设置</th>
+<th style="text-align: right;">体积</th>
+<th style="text-align: right;">拟合</th>
+<th style="text-align: right;">生成一张</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Gemini · Carbon-high</td>
+<td style="text-align: right;"><span class="unit">216 MiB</span></td>
+<td style="text-align: right;">约 395 秒</td>
+<td style="text-align: right;">15.1 毫秒</td>
+</tr>
+<tr>
+<td>GPT-6.3-Astra · Max</td>
+<td style="text-align: right;"><span class="unit">634 MiB</span></td>
+<td style="text-align: right;">约 152 秒</td>
+<td style="text-align: right;">18.3 毫秒</td>
+</tr>
+<tr>
+<td>Claude Opus 5.6 · Max</td>
+<td style="text-align: right;"><span class="unit">317 MiB</span></td>
+<td style="text-align: right;">约 75 分钟</td>
+<td style="text-align: right;">2.16 秒</td>
+</tr>
+</tbody>
+</table></div>
+<p>体积包括代码和参数。拟合时间取自各自的实验记录，只算选定版本，不含其他尝试。三次实验的时间预算和停止条件都不同。采样时间是我们在同一台 Mac 上测的，不含写盘。Claude 这一行是我叫停时的 Q4。<a href="#notes">测量细节</a></p>
+<p>把三个大模型都关掉，带着这几百 MiB 文件去另一台机器上，程序还会继续画脸。</p>
+<p>拿一双眼睛来说。Gemini 存下了 241 种眼周细节，还有那几行给眼睛点高光的代码。Astra 的文件里真有 16,026 双从照片上剪下来的眼睛。顺着编号找回去，甚至能查到拍下这双眼睛的摄影师。Claude 存的是不同位置上的均值、协方差和回归系数。要知道眼睛到底长什么样，得等它把那张小图放大好几次。</p>
+<p>你当然可以说这是过拟合，但是神经网络也是从数据中学习，它把学到的东西放在权重里。而这样的Heuristic Learning则是把学到的东西放到代码和数据里。这二者孰优孰劣呢？过去十多年来神经网络的发展似乎已经给出了答案，然而当大语言模型发展到这个阶段，这个问题似乎又值得再问了。</p>
+<p>PS：一开始我没有限制参数文件的大小。写到这里我回去看了一眼，Jiayi 给 6.2 Astra 的 ImageNet 任务书里其实有一条我没抄过来。它给提交物设了 <a href="https://trinkle23897.github.io/beating-neural-nets/prompts/imagenet/6.2/task.md"><strong><span class="unit">64 MiB</span></strong> 的上限</a>。上面三个末版，一个都放不进去。</p>
+<p>如果只把这一条加回来，Astra 会优先删掉哪些照片？Gemini 会少留一些组，还是让每组少几个自由度？Claude 会把计算花在哪里？</p>
+<p>下次实验试试。</p>
+<hr><section class="notes">
+<h2 id="samples" lang="en">Reproduction</h2>
+<p><a href="reproduce.zip">下载复现包</a> · <a href="reproduce.md">中文和英文运行说明</a> · <a href="prompt.txt">原始 prompt</a> · <a href="TASK.md">原始 TASK.md</a> · <a href="credits.html">照片署名与许可</a></p>
+<p>六批首末版样本是在实验结束后换新种子生成的。带 v、P、Q 版本号的对比图取自开发时已经存下来的拼图。固定平均脸、强制换搭配、关掉高光、从真实缩略图接着画，都是我们后来在副本上做的实验。</p>
+<p><a href="history.csv">中间版本逐格清单</a>记录了 28 行样图、184 个图格的文件名、原始分辨率、位置和校验值。<a href="history-astra.csv">Astra 历史样本的三张来源</a>可以和<a href="credits-extra.csv">配图补充署名</a>对照。能核对某个版本当时画过什么，和能从零重新拟合出它的全部参数，是两件事。</p>
+<h3 id="verify" lang="en">Checking the Results</h3>
+<p>解压后进入 <code>reproduce/</code>。核对现成图片和记录只需要 Python、NumPy 和 Pillow，不会启动三个模型。</p>
+<div class="sourceCode" id="cb2"><pre class="sourceCode sh"><code class="sourceCode bash"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> <span class="at">-m</span> pip install numpy Pillow</span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> verify.py</span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> verify_history.py</span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> external/verify_table.py</span></code></pre></div>
+<p>脚本检查六张拼图中的 384 个 RGB 样本，重算 64 张对照表里的对比度、相邻亮度差和格边比、Gemini 的交界误差、Astra 的来源命中数和 Claude 的网格检测。来源检索用保存的排名和来源表核对，真图用保存的逐图统计。若有原始 FFHQ，可重新计算真图部分。代码和输入见 <a href="grid_check.py">格边统计</a>、<a href="grid_scores.csv">逐图分数</a>、<a href="retrieval.csv">最近邻结果</a>、<a href="astra.csv">Astra 两批来源</a> 和 <a href="permutation.csv">置换表</a>。</p>
+<p><code>verify_history.py</code> 单独核对 10 张中间版本拼图里的 184 格 RGB 像素。清单还列了开发时原始整张 PNG 的 SHA-256。复现包只收录选用的图格。</p>
+<p><code>external/verify_table.py</code> 从包中保存的统计量重算 FID 和 KID，不加载神经网络。<a href="external.html">复现说明</a>列出了 PPCA、StyleGAN2 和 Inception 的计算方法与命令。<a href="scores.csv">18 组结果</a>可以直接查看。要从图像重算 FID 和 KID，还要用到 FFHQ 最后 10,000 张缩略图和公开的 Inception 权重。</p>
+<h3 id="refit" lang="en">Fitting and Sampling</h3>
+<p>准备 <a href="https://github.com/NVlabs/ffhq-dataset#download">FFHQ 官方 <span class="unit">128 × 128</span> 缩略图</a>。保留官方分层目录也可以。把下方第一条命令里的目录换成本地路径。脚本只取前 60,000 张。拟合命令按需选一个，下面以 Gemini 为例。</p>
+<div class="sourceCode" id="cb3"><pre class="sourceCode sh"><code class="sourceCode bash"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> run.py prepare /path/to/thumbnails128x128 <span class="at">--verify</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> <span class="at">-m</span> pip install scipy scikit-image</span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> run.py fit gemini</span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> run.py sample gemini <span class="at">--version</span> first <span class="at">--count</span> 64</span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> run.py sample gemini <span class="at">--version</span> final <span class="at">--count</span> 64</span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> review.py gemini</span></code></pre></div>
+<p>把 <code>gemini</code> 换成 <code>astra</code> 或 <code>claude</code> 可以跑对应实验。Astra 拟合需要 C++17 编译器。Claude 的拟合脚本用 macOS 的 Accelerate、Clang 和 zsh，约需 20 GB 缓存，16 像素那一级会占用较多内存。只想看文章结果，跑前面的 <code>verify.py</code> 就够了。</p>
+<p>主复现包包含拟合与采样代码、开发日志、复核脚本、图片和记录。训练集和拟合参数另备。原始参数的文件校验值也在包内。我们用原参数逐版验证了独立运行和重跑一致性，并重跑了三组诊断。Astra 的原实验记录另有一次从 PNG 重拟合、参数逐字节一致的检查。整理本文时没有重新拟合三个程序，尤其是 Claude 的全量拟合只提供原始重建路径。换机器或数值库重拟合，像素可能变化。</p>
+<p>六批图都从新种子 <code>1732050807</code> 开始，各取连续 64 张。下面的链接分别是 <span class="unit">8 × 8</span> 原尺寸拼图和对应的原始采样脚本。</p>
+<div class="table-scroll"><table class="downloads">
+
+<thead>
+<tr>
+<th>程序</th>
+<th>首版</th>
+<th>末版</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Gemini</td>
+<td><a href="assets/gemini-first.png">64 张</a> · <a href="code/gemini/first/generate.py">源码</a></td>
+<td><a href="assets/gemini-final.png">64 张</a> · <a href="code/gemini/final/generate.py">源码</a></td>
+</tr>
+<tr>
+<td>GPT-6.3-Astra</td>
+<td><a href="assets/astra-first.png">64 张</a> · <a href="code/astra/first/generate.py">源码</a></td>
+<td><a href="assets/astra-final.png">64 张</a> · <a href="code/astra/final/generate.py">源码</a></td>
+</tr>
+<tr>
+<td>Claude Opus 5.6</td>
+<td><a href="assets/claude-first.png">64 张</a> · <a href="code/claude/first/generate.py">源码</a></td>
+<td><a href="assets/claude-final.png">64 张</a> · <a href="code/claude/final/generate.py">源码</a></td>
+</tr>
+</tbody>
+</table></div>
+<p id="fresh">另开干净的会话，只给它 <a href="TASK.md">TASK.md</a> 和 <code>data/train/</code>，发送上面的 <a href="prompt.txt">prompt</a>。不要把带解法的复现包放进它的工作目录。三次实验用的是同一段 prompt 和同一份任务书。重新运行 HL，方法本身就可能变。</p>
+<h3 id="notes" lang="en">Experimental Details</h3>
+<p>每个开发者只做了一次独立实验。时间、计算预算和停止条件没有对齐。Claude 用前 55,000 张拟合，后 5,000 张做开发期评估。开头和真实缩略图实验的真图从 55000 开始，对另外两个程序属于可用开发数据。Gemini 一节里的 64 张真图来自它原来存下的另一批样本。条件生成和校正消融各用 8 张。消融结果在开发结束后得到，未反馈给三个开发者。</p>
+<p>三份末版采样脚本依次有 370、266、275 行，含空行和注释。体积计入代码和参数，排除通用库。拟合时间取各自记录，Gemini 含配准估算，Astra 有重跑计时，Claude 为分阶段累计，均不含试错。采样耗时是在同一台 Mac 上用副本测的，不含 PNG 编码和写盘。Gemini 和 Astra 各取 1,000 张，Claude 取 8 条逐级跟踪轨迹。Claude 单进程生成并保存 64 张用了 150.8 秒。</p>
+<p>“梯度优化”有一处值得说明。Gemini 的 <a href="code/gemini/align_dataset.py">Lucas–Kanade 式配准</a> 用图像空间梯度构造局部 <span class="unit">2 × 2</span> 最小二乘问题，反复求解，更新位移。它没有用梯度下降训练生成器参数。原任务书没有说清这类迭代配准是否也在禁用之列。</p>
+<p><a href="assets/claude-archive.png">Claude 存档图</a> · <a href="timings.csv">逐级耗时</a> · <a href="quantiles.json">细节分位数</a> · <a href="fulltrace.csv">逐级校正</a> · <a href="teacher_summary.csv">真实缩略图实验</a> · <a href="last_stage.csv">末级消融</a></p>
+<p>照片来自 <a href="https://github.com/NVlabs/ffhq-dataset#licenses">Flickr-Faces-HQ</a>，由 NVIDIA 整理，见 Karras、Laine 和 Aila 的 <a href="https://arxiv.org/abs/1812.04948">A Style-Based Generator Architecture for Generative Adversarial Networks</a>。各图的用途、原图链接、作者和许可见<a href="credits.html">署名页</a>。</p>
+</section>
+</article>
+
+<footer><span><b>中文</b><a href="en.html" lang="en" hreflang="en">English</a></span><a href="#top">回到顶部</a></footer>
+</main>
+</body>
+</html>

@@ -1,6 +1,6 @@
 # xin-zhao-site
 
-Source for Xin Zhao's personal research website: an index of public work, including papers, code, benchmarks, demos, and notes.
+Source for Xin Zhao's personal research website, including papers, code, benchmarks, demos, blog posts, and notes.
 
 Built with [Astro](https://astro.build) and TypeScript as a fully static site. No CMS, database, or backend.
 
@@ -12,21 +12,27 @@ Requires Node 22.12 or later.
 npm install
 npm run dev      # http://localhost:4321
 npm run verify   # formatting check, type check, production build
+npm run preview  # serve the production build locally
 npm run format   # apply Prettier
 ```
 
 ## Add content
 
-| What                       | Where                                  |
-| -------------------------- | -------------------------------------- |
-| Identity, contact, CV link | `src/site.config.ts`                   |
-| Project                    | `src/content/projects/<slug>.md`       |
-| Publication                | `src/content/publications/<slug>.md`   |
-| Note (Markdown or MDX)     | `src/content/notes/<slug>.md` / `.mdx` |
+| What                       | Where                                        |
+| -------------------------- | -------------------------------------------- |
+| Identity, contact, CV link | `src/site.config.ts`                         |
+| Project                    | `src/content/projects/<slug>.md`             |
+| Publication                | `src/content/publications/<slug>.md`         |
+| Bilingual blog post        | `public/blog/<slug>/` and `src/data/blog.ts` |
+| Note (Markdown or MDX)     | `src/content/notes/<slug>.md` / `.mdx`       |
 
-Each folder has a `_template` file to copy. Projects follow **question → what was built → key result → links**; leave `result` out until there is a real one. A project with a Markdown body also gets its own page under `/work/`.
+Each content collection has a `_template` file to copy. Projects follow **question → what was built → key result → links**; leave `result` out until there is a real one. A project with a Markdown body also gets its own page under `/work/`.
 
-- `draft: true` shows an entry in `npm run dev` only; drafts never reach a production build.
+For a bilingual blog post, copy only the public release into `public/blog/<slug>/`, preserving all relative paths. Use `index.html` for Chinese and `en.html` for English. Add the post to the top of `src/data/blog.ts` for the home page, Blog index and sitemap. Files under `public/` ship unchanged in every build, including Markdown and downloads. Keep drafts and private files out of this directory.
+
+The two article pages load `../reader.css` and `../reader.js` after their own stylesheet. Keep matching IDs on translated headings so the outline and language switch can follow the reader. Both languages share one GitHub issue. To open comments, register its number under the article slug in `public/blog/reader.js`. An unlisted article makes no requests to GitHub.
+
+- In content collections, `draft: true` shows an entry only in `npm run dev`.
 - Sections without published entries are hidden from the navigation.
 - For a CV, add `public/cv.pdf` and set `cv: '/cv.pdf'` in `src/site.config.ts`.
 
@@ -41,4 +47,4 @@ The build writes static files to `dist/`. Two optional environment variables con
 
 **Vercel:** import the repository, keep the Astro framework preset, and set `SITE_URL` in the project's environment variables.
 
-**GitHub Pages:** build with the official [`withastro/action`](https://github.com/withastro/action) in a workflow and set `SITE_URL=https://<user>.github.io` and `BASE_PATH=/xin-zhao-site`. With a custom domain, set `SITE_URL` to that domain and leave `BASE_PATH` unset.
+**GitHub Pages** runs [the deployment workflow](.github/workflows/deploy.yml) on pushes to `main`. To preview the same build locally, run `SITE_URL=https://ttoastxin.github.io npm run verify` followed by `npm run preview`. Leave `BASE_PATH` unset for this site.

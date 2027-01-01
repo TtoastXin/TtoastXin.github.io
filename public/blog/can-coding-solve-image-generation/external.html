@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>FFHQ 128 × 128 · 外部评测与复现 · External evaluation</title>
+<link rel="stylesheet" href="article.css">
+</head>
+<body>
+<main id="top">
+<nav><span><a href="index.html#baselines">中文正文</a><a href="en.html#baselines">English article</a></span><a href="#evaluation-protocol">English protocol</a></nav>
+<section class="appendix"><h1 id="ffhq-128-128-外部评测与复现">FFHQ 128 × 128 · 外部评测与复现</h1>
+<p><a href="scores.csv">18 组原始结果 · Scores</a></p>
+<p>在解压后的 <code>reproduce/</code> 里运行 <code>python external/verify_table.py</code>，只需要 NumPy。脚本读取 <code>scores-stats.npz</code> 中的均值向量内积、协方差迹、特征值和核函数均值，重算 18 组分数。它可以核验从统计量到表格的计算。要从照片重新提取特征，见下方命令。</p>
+<p>From <code>reproduce/</code>, run <code>python external/verify_table.py</code> with NumPy to check all 18 rows from saved mean inner products, covariance traces, eigenvalues and kernel averages. To reproduce the features from images, follow the full procedure below.</p>
+<h2 id="评测条件">评测条件</h2>
+<p>三次开发结束后，我们保留了首版和停止时的版本，另行运行以下评测。Claude 的末版是中途叫停时的 Q4。附加的 PPCA、StyleGAN2 和 Inception 评测均在开发结束后进行。原程序和参数保留原样，分数没有反馈给开发者。</p>
+<ul>
+<li><strong>数据。</strong> 三位开发者可见 FFHQ 00000–59999。参考集固定为 60000–64999。65000–69999 按编号连续分成五组各 1,000 张，每组单独对同一参考集打分，再取五个分数的算术平均。范围只描述这五组的波动。所有输入都是 128 × 128 的 RGB 字节。</li>
+<li><strong>两段种子。</strong> 主表各程序从 1732050807 到 1732051806，逐张生成，共 1,000 张。看完主表后，我们用紧接着的 1732051807–1732052806 复查了两件事，Gemini 首末版的方向是否一致，以及 Astra 末版和 StyleGAN2 之间的差距。CSV 中这四行有 <code>-next</code> 后缀。几次比较共用参考集。Astra 在一个随机排列里依次选外框，连续输出之间有依赖。没有从这两批结果推算置信区间或显著性。</li>
+<li><strong>Astra 置换。</strong> 保持外框、整图镜像、图块总数及每块的朝向和出现次数。分别在每个镜像组里，用 <code>default_rng(8155)</code> 对眼周和下部各做一次随机循环置换。再按原种子执行调色、形变、拼接和后处理。这一行使用上文光照实验的 1,000 张版本。</li>
+<li><strong>经典对照。</strong> 按 <a href="https://www.microsoft.com/en-us/research/wp-content/uploads/2016/02/bishop-ppca-jrss.pdf">Tipping 和 Bishop，1999</a> 的最大似然解做近似 PPCA。沿用初版保存的 FP16 基底和近似特征值，重读原先的 12,000 张图估计均值和总方差。原程序用分母 n−1，计算 PPCA 时换成 n。取 d = 49,152，q = 256，<code>σ² = (tr(C) − Σ λₖ)/(d − q) = 435.5964</code>，求和范围为前 q 个方向。输出 <code>x = μ + Σ √(λₖ − σ²) vₖ zₖ + σ ε</code>。系数和像素噪声独立服从标准正态，最后舍入并裁到 0–255。这个对照还取消了系数限幅并重算了均值。它同时改变了几处设定，不能把分数差全部归给加噪。</li>
+<li><strong>GAN。</strong> 取 <a href="https://github.com/NVlabs/stylegan2-ada-pytorch/blob/d72cc7d041b42ec8e806021a205ed9349f87c6a4/train.py#L294">NVIDIA 源码中登记的 ffhq256</a> 的 <code>G_ema</code>。每张用 <code>np.random.RandomState(seed).randn(512)</code>，ψ = 1，噪声固定，FP32，关闭融合调制卷积。取 <code>uint8(clip(127.5 × output + 128, 0, 255))</code>，用 Pillow Lanczos 从 256 缩到 128。公开模型的训练集可能与留出的照片重叠。它提供外部参照，训练数据、分辨率和算力预算与三个程序不同。</li>
+<li><strong>特征与分数。</strong> <a href="https://github.com/mseitzer/pytorch-fid">pytorch-fid 0.3.0</a> 的 Inception v3 pool3，2,048 维。先除以 255，库内统一双线性缩放至 299 × 299，映射到 [−1, 1]。特征用 FP32 提取，统计用 FP64。<a href="https://arxiv.org/abs/1706.08500">FID</a> 用两组样本均值和分母为组内样本数减一的协方差。CSV 的 <code>mean_term</code> 和 <code>cov_term</code> 是均值距离平方与协方差项，<code>trace</code> 是被测组特征协方差的迹。<a href="https://arxiv.org/abs/1801.01401">KID</a> 取 <code>k(x,y) = (1 + xᵀy/2048)³</code>，计算两组各自组内去对角的均值之和，减去两倍跨组全部配对的均值，乘以 1,000。没有抽子集。<code>rgb_sha256</code> 是按顺序拼接 NHWC 原始 RGB 字节的 SHA-256，<code>reference_rgb_sha256</code> 对应共同参考集。</li>
+<li><strong>复核。</strong> 设 Z 是被测组中心化后除以 √(n−1) 的特征矩阵，Σ 是参考协方差。<code>score.py</code> 对 <code>Z Σ Zᵀ</code> 做对称特征分解。<code>audit_scores.py</code> 独立计算两组中心化并缩放后的特征矩阵乘积的奇异值，并分块重算 KID。18 行结果的差均小于 0.00002。另取 24 张真图比较 CPU 与 Metal，Inception 特征相对均方根差约为 0.0000025。</li>
+</ul>
+<h2 id="evaluation-protocol" lang="en">Evaluation protocol</h2>
+<p>The six submissions were frozen before the external evaluation. Claude Q4 was the version available when the run was stopped. No scores went back to the developers.</p>
+<ul>
+<li><strong>Data and batches.</strong> FFHQ IDs 00000–59999 were available for development. IDs 60000–64999 are the fixed reference. IDs 65000–69999 form five disjoint consecutive batches of 1,000. The real-photo row averages five separate scores. The main table uses seeds 1732050807–1732051806 inclusive. After seeing it, we checked the Gemini first/last comparison and the Astra/StyleGAN2 gap with the next 1,000 seeds, 1732051807–1732052806. Those four rows end in <code>-next</code>. The batches share a reference. Astra walks a random permutation of frames, introducing dependence. The ranges are descriptive.</li>
+<li><strong>Astra shuffle.</strong> Use <code>default_rng(8155)</code> to cycle the eye and lower patches separately in a random order within each whole-image flip group. All oriented patch counts, frames and downstream random draws stay fixed. These are the 1,000 shuffled samples from the lighting experiment.</li>
+<li><strong>PPCA.</strong> We approximate the <a href="https://www.microsoft.com/en-us/research/wp-content/uploads/2016/02/bishop-ppca-jrss.pdf">1999 maximum-likelihood solution</a> with Gemini’s stored FP16 basis and the same 12,000 images. Recompute the mean and trace, convert eigenvalues from the n−1 convention to n, then estimate <code>σ² = (tr(C) − Σ λₖ)/(49152 − 256) = 435.5964</code> using the leading 256 eigenvalues in the sum. Sample <code>x = μ + Σ √(λₖ − σ²) vₖ zₖ + σ ε</code> with independent standard normals. Round and clip RGB at the end. The changes include rescaling, dropping coefficient clipping and recomputing the mean, so this is a model comparison with several changes at once.</li>
+<li><strong>StyleGAN2.</strong> The <a href="https://github.com/NVlabs/stylegan2-ada-pytorch/blob/d72cc7d041b42ec8e806021a205ed9349f87c6a4/train.py#L294">official ffhq256 entry</a> supplies <code>G_ema</code>. Use <code>np.random.RandomState(seed).randn(512)</code>, ψ = 1, constant noise, FP32 and unfused modulated convolutions. Convert with <code>uint8(clip(127.5 × output + 128, 0, 255))</code>, then resize from 256 to 128 with Pillow Lanczos. The pretrained network may have seen the reference images. Its training resolution, data and budget differ.</li>
+<li><strong>Metrics.</strong> Feed all 128 × 128 RGB images divided by 255 through <a href="https://github.com/mseitzer/pytorch-fid">pytorch-fid 0.3.0</a> with default bilinear resizing to 299 and scaling to [−1, 1]. Extract 2,048 pool3 features in FP32, then use FP64. FID uses sample covariances with Bessel’s correction. The CSV gives the squared mean distance, covariance term and test covariance trace. KID uses <code>(1 + xᵀy/2048)³</code>. Add the within-group means excluding diagonals and subtract twice the cross-group mean, using all pairs. Multiply by 1,000. Each digest covers the ordered raw RGB bytes in NHWC order.</li>
+<li><strong>Checks.</strong> With centered test features scaled by 1/√(n−1) in Z and reference covariance Σ, <code>score.py</code> diagonalizes <code>Z Σ Zᵀ</code>. The optional audit uses singular values of the cross-product of the two centered and scaled feature matrices, plus a separate blockwise KID calculation. All 18 rows agreed within 0.00002. Inception features on 24 real photos differed by about 0.0000025 in relative RMS between CPU and Metal.</li>
+</ul>
+<h2 id="复现命令-reproduction">复现命令 · Reproduction</h2>
+<p>以下第 1 节的命令从解压后的 <code>reproduce/</code> 开始。要重跑所有程序，先按主说明准备 <code>../data/train/</code> 和 <code>../models/{gemini,astra,claude}/{first,final}/</code>。已有参数即可跳过拟合。复现包没有附带任何拟合参数、整批样本或外部网络。把下方路径改成包含全部 70,000 张官方缩略图的目录，或官方缩略图 ZIP。使用新的解压目录，脚本会写入 <code>inputs/</code>、<code>features/</code> 和 <code>results/</code>。</p>
+<p>Start in a fresh <code>reproduce/</code>, then enter <code>external/</code> as shown. Prepare the six frozen model folders and data as in the main README, or use existing parameters. No trained weights, full evaluation batches or external networks are bundled. Supply the official <a href="https://github.com/NVlabs/ffhq-dataset#download">FFHQ thumbnails</a> as a folder or ZIP. The first 60,000 are needed for fitting and PPCA. The last 10,000 are needed for the external test.</p>
+<h3 id="原程序-frozen-generators">1. 原程序 · Frozen generators</h3>
+<p>使用主说明的 Python 环境。实际重跑使用 Apple Silicon、Python 3.13、NumPy 2.4.3、OpenBLAS 0.3.32、SciPy 1.17.1、Pillow 12.2.0。跨环境像素校验值可能改变。Claude Q4 抽查主批次偏移 0、1、2、64、432、999，原环境全部逐像素一致。改用同版本 NumPy 的 Accelerate 构建，每张图的 49,152 个通道值中有 0 到 4 个相差 1。</p>
+<p>Use the main environment for this step. The replay used the OpenBLAS build of NumPy. Digests may vary with the numerical backend. In six Q4 spot checks the original environment reproduced all pixels. With an Accelerate build of the same NumPy version, 0 to 4 channel values per image differed by one level.</p>
+<pre class="sh"><code>cd external
+python external.py real /path/to/thumbnails128x128
+python sample_hl.py --jobs 4
+python sample_hl.py --next
+python classical.py ../models/gemini/first/params.npz ../data/train
+python pc.py ../models/gemini/first/params.npz results/pca.png</code></pre>
+<h3 id="公开权重-public-checkpoints">2. 公开权重 · Public checkpoints</h3>
+<p>下面的命令仍在 <code>reproduce/external/</code> 内执行。生成和评分用独立环境。两份权重在加载前按 <code>external.py</code> 中的 SHA-256 校验。仅加载可信来源的 pickle 文件。使用 <a href="https://github.com/NVlabs/stylegan2-ada-pytorch">NVIDIA 官方代码</a>和它公布的权重，遵守原作者的使用条件。</p>
+<p>Stay in <code>reproduce/external/</code>. Use a separate environment for the networks. Both weight hashes are checked before loading. Load pickles only from trusted sources. Consult NVIDIA’s repository for its terms.</p>
+<pre class="sh"><code>python3.13 -m venv .net
+source .net/bin/activate
+python -m pip install numpy==2.4.3 scipy==1.17.1 Pillow==12.2.0 torch==2.10.0 torchvision==0.25.0 pytorch-fid==0.3.0 click requests setuptools
+mkdir -p nv weights
+curl -fL https://codeload.github.com/NVlabs/stylegan2-ada-pytorch/tar.gz/d72cc7d041b42ec8e806021a205ed9349f87c6a4 -o weights/nv-src.tar.gz
+tar -xzf weights/nv-src.tar.gz --strip-components=1 -C nv
+curl -fL https://nvlabs-fi-cdn.nvidia.com/stylegan2-ada-pytorch/pretrained/transfer-learning-source-nets/ffhq-res256-mirror-paper256-noaug.pkl -o weights/ffhq256.pkl
+curl -fL https://github.com/mseitzer/pytorch-fid/releases/download/fid_weights/pt_inception-2015-12-05-6726825d.pth -o weights/pt_inception-2015-12-05-6726825d.pth</code></pre>
+<h3 id="生成与打分-generate-and-score">3. 生成与打分 · Generate and score</h3>
+<p>StyleGAN2 在 CPU 上运行。特征提取在 Apple Silicon 上用 <code>mps</code>，其他机器可以用 <code>cpu</code> 或可用的 <code>cuda</code>。下面是完整重跑命令。<code>audit_scores.py</code> 会再读所有 RGB 样本核对校验值。<code>illustrate.py</code> 拼出每组前六张。最后两条可选。</p>
+<p>StyleGAN2 ran on CPU. For Inception replace <code>mps</code> with <code>cpu</code> or an available <code>cuda</code> device as needed. The last two commands check the new scores and make the two comparison sheets.</p>
+<pre class="sh"><code>python external.py gan --batch 4 --threads 3
+python external.py gan --batch 4 --threads 3 --repeat
+python external.py features --device mps --batch 32 --threads 2
+python score.py
+python audit_scores.py
+python illustrate.py</code></pre>
+<h3 id="只跑真图和-gan-short-run">4. 只跑真图和 GAN · Short run</h3>
+<p>只想复查主表前两行时，第 1 节只需在 <code>external/</code> 内执行 <code>python external.py real /path/to/thumbnails128x128</code>。完成第 2 节，跳过第 3 节，运行下列命令。结果在 <code>results/partial.csv</code>。不需要三套程序的参数。</p>
+<p>For the first two rows alone, run the <code>real</code> command from step 1 and complete step 2. Use the commands below in place of step 3. No heuristic model files are needed. Take the average of the five real scores in <code>results/partial.csv</code>.</p>
+<pre class="sh"><code>python external.py gan --batch 4 --threads 3
+python external.py features --device mps --batch 32 --threads 2 reference real1 real2 real3 real4 real5 stylegan2
+python score.py real1 real2 real3 real4 real5 stylegan2</code></pre>
+<h2 id="论文数值评测设置不同">论文数值，评测设置不同</h2>
+<p>我先查了同样在 <strong>FFHQ 128 × 128</strong> 上评估的神经网络。以下是两篇论文的生成结果，FID 越低越好。</p>
+<div class="table-scroll"><table>
+<thead>
+<tr>
+<th>神经网络</th>
+<th>论文里的设置</th>
+<th style="text-align: right;">FID ↓</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>MSG-GAN</td>
+<td>A · 多尺度</td>
+<td style="text-align: right;">6.34</td>
+</tr>
+<tr>
+<td>StyleGAN2 单分辨率基线</td>
+<td>A · Config E</td>
+<td style="text-align: right;">4.04</td>
+</tr>
+<tr>
+<td>Anycost GAN</td>
+<td>A · 低分辨率组</td>
+<td style="text-align: right;"><strong>3.26</strong></td>
+</tr>
+<tr>
+<td>DDIM</td>
+<td>B · 50 步</td>
+<td style="text-align: right;">15.08</td>
+</tr>
+<tr>
+<td>DiffAE</td>
+<td>B · 50 步</td>
+<td style="text-align: right;">12.57</td>
+</tr>
+<tr>
+<td>EDDPM</td>
+<td>B · 50 步</td>
+<td style="text-align: right;"><strong>12.26</strong></td>
+</tr>
+</tbody>
+</table></div>
+<p>A 取自 <a href="https://openaccess.thecvf.com/content/CVPR2021/papers/Lin_Anycost_GANs_for_Interactive_Image_Synthesis_and_Editing_CVPR_2021_paper.pdf#page=6">Lin 等，CVPR 2021，表 1</a> 的 128 列，报告 FID-70k。B 取自 <a href="https://raw.githubusercontent.com/mlresearch/v235/main/assets/liu24bh/liu24bh.pdf#page=21">Liu 等，ICML 2024，表 7</a> 的 FFHQ 128、Generation FID、<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>T</mi><mo>=</mo><mn>50</mn></mrow><annotation encoding="application/x-tex">T=50</annotation></semantics></math> 列。只在各自论文的设置内比较。即使都叫 FID，<a href="https://openaccess.thecvf.com/content/CVPR2022/papers/Parmar_On_Aliased_Resizing_and_Surprising_Subtleties_in_GAN_Evaluation_CVPR_2022_paper.pdf">缩放图像的实现</a>也会影响结果。</p>
+<h2 id="published-results-under-separate-protocols">Published results under separate protocols</h2>
+<p>I looked for neural networks evaluated on <strong>FFHQ at 128 × 128</strong>. Here are published generation results from two papers. Lower FID is better.</p>
+<div class="table-scroll"><table>
+<thead>
+<tr>
+<th>Neural network</th>
+<th>Setting in paper</th>
+<th style="text-align: right;">FID ↓</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>MSG-GAN</td>
+<td>A · Multiscale</td>
+<td style="text-align: right;">6.34</td>
+</tr>
+<tr>
+<td>StyleGAN2 single-resolution baseline</td>
+<td>A · Config E</td>
+<td style="text-align: right;">4.04</td>
+</tr>
+<tr>
+<td>Anycost GAN</td>
+<td>A · Low-res group</td>
+<td style="text-align: right;"><strong>3.26</strong></td>
+</tr>
+<tr>
+<td>DDIM</td>
+<td>B · 50 steps</td>
+<td style="text-align: right;">15.08</td>
+</tr>
+<tr>
+<td>DiffAE</td>
+<td>B · 50 steps</td>
+<td style="text-align: right;">12.57</td>
+</tr>
+<tr>
+<td>EDDPM</td>
+<td>B · 50 steps</td>
+<td style="text-align: right;"><strong>12.26</strong></td>
+</tr>
+</tbody>
+</table></div>
+<p>A is the 128 column of <a href="https://openaccess.thecvf.com/content/CVPR2021/papers/Lin_Anycost_GANs_for_Interactive_Image_Synthesis_and_Editing_CVPR_2021_paper.pdf#page=6">Lin et al., CVPR 2021, Table 1</a>, reporting FID-70k. B is the FFHQ 128 generation FID column at <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>T</mi><mo>=</mo><mn>50</mn></mrow><annotation encoding="application/x-tex">T=50</annotation></semantics></math> from <a href="https://raw.githubusercontent.com/mlresearch/v235/main/assets/liu24bh/liu24bh.pdf#page=21">Liu et al., ICML 2024, Table 7</a>. Compare rows within each paper’s protocol. Even the <a href="https://openaccess.thecvf.com/content/CVPR2022/papers/Parmar_On_Aliased_Resizing_and_Surprising_Subtleties_in_GAN_Evaluation_CVPR_2022_paper.pdf">implementation of image resizing</a> can change FID.</p>
+</section>
+
+<footer><a href="reproduce.zip">复现包 · Reproduction kit</a><a href="external.md">Markdown</a><a href="#top">↑ Top</a></footer>
+</main>
+</body>
+</html>

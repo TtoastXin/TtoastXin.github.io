@@ -1,10 +1,12 @@
 ---
+import BlogList from '../components/BlogList.astro';
 import ContactLinks from '../components/ContactLinks.astro';
 import NoteList from '../components/NoteList.astro';
 import PublicationList from '../components/PublicationList.astro';
 import SideProjectCard from '../components/SideProjectCard.astro';
 import Supervision from '../components/Supervision.astro';
 import BaseLayout from '../layouts/BaseLayout.astro';
+import { posts } from '../data/blog';
 import { news } from '../data/news';
 import { getNotes, getPublications, getSideProjects } from '../lib/content';
 import { withBase } from '../lib/url';
@@ -124,6 +126,8 @@ const jsonLd = {
   )}
 
   {publications.length > 0 && <PublicationList publications={publications} />}
+
+  {posts.length > 0 && <BlogList />}
 
   {recentNotes.length > 0 && (
     <section class="section" aria-labelledby="notes-heading">

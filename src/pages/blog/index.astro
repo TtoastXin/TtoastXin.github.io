@@ -1,0 +1,13 @@
+---
+import BlogList from '../../components/BlogList.astro';
+import { posts } from '../../data/blog';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+---
+
+<BaseLayout
+  title="Blog"
+  description="Experiments and essays by Xin Zhao, in Chinese and English."
+  noindex={posts.length === 0}
+>
+  <BlogList standalone />
+</BaseLayout>
