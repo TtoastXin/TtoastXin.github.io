@@ -2,6 +2,9 @@
 (() => {
   const zh = document.documentElement.lang.startsWith('zh');
   const main = document.querySelector('main');
+  const reader = element('div', 'with-outline');
+  main.before(reader);
+  reader.append(main);
   const bar = main.querySelector(':scope > nav');
   const article = main.querySelector('article');
   const compact = window.matchMedia('(width < 740px)');
@@ -126,7 +129,7 @@
   let position;
   const switches = [...main.querySelectorAll('a[hreflang]'), language];
   function update() {
-    language.hidden = compact.matches || window.scrollY < 70;
+    language.hidden = compact.matches || bar.getBoundingClientRect().bottom > 0;
     const bottom = window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 2;
     // At the end several headings can share the last possible scroll position.
     const requested =
@@ -173,7 +176,6 @@
     }
   });
   compact.addEventListener('change', placeOutline);
-  document.body.classList.add('with-outline');
   placeOutline();
   window.addEventListener('scroll', update, { passive: true });
   window.addEventListener('hashchange', update);

@@ -3,6 +3,7 @@ import { getNotes, getProjects, getPublications, getSideProjects } from '../lib/
 import { posts } from '../data/blog';
 import { withBase } from '../lib/url';
 import { site } from '../site.config';
+import styles from '../styles/header.css?url';
 
 const [projects, sideProjects, publications, notes] = await Promise.all([
   getProjects(),
@@ -28,7 +29,8 @@ const isCurrent = (href: string) =>
     : Astro.url.pathname.startsWith(withBase(href));
 ---
 
-<header class="wrap site-header">
+<header class="wrap site-header" lang="en">
+  <link rel="stylesheet" href={styles} />
   <a class="brand" href={withBase('/')} aria-label={`${site.name} home`}>
     <img src={withBase(site.icon)} alt="" width="44" height="44" />
   </a>
@@ -82,148 +84,26 @@ const isCurrent = (href: string) =>
       </a>
     )}
   </nav>
+  <script>
+    const toggle = document.querySelector<HTMLButtonElement>('.site-header button');
+    if (toggle) {
+      toggle.hidden = false;
+      const setOpen = (open: boolean) => toggle.setAttribute('aria-expanded', String(open));
+      toggle.addEventListener('click', () =>
+        setOpen(toggle.getAttribute('aria-expanded') !== 'true'),
+      );
+      document.addEventListener('click', (event) => {
+        if (!toggle.contains(event.target as Node)) setOpen(false);
+      });
+      document.addEventListener('focusin', (event) => {
+        if (!toggle.parentElement?.contains(event.target as Node)) setOpen(false);
+      });
+      document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape' && toggle.getAttribute('aria-expanded') === 'true') {
+          setOpen(false);
+          toggle.focus();
+        }
+      });
+    }
+  </script>
 </header>
-
-<script>
-  const toggle = document.querySelector<HTMLButtonElement>('.site-header button');
-  if (toggle) {
-    toggle.hidden = false;
-    const setOpen = (open: boolean) => toggle.setAttribute('aria-expanded', String(open));
-    toggle.addEventListener('click', () =>
-      setOpen(toggle.getAttribute('aria-expanded') !== 'true'),
-    );
-    document.addEventListener('click', (event) => {
-      if (!toggle.contains(event.target as Node)) setOpen(false);
-    });
-    document.addEventListener('focusin', (event) => {
-      if (!toggle.parentElement?.contains(event.target as Node)) setOpen(false);
-    });
-    document.addEventListener('keydown', (event) => {
-      if (event.key === 'Escape' && toggle.getAttribute('aria-expanded') === 'true') {
-        setOpen(false);
-        toggle.focus();
-      }
-    });
-  }
-</script>
-
-<style>
-  .site-header,
-  nav {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: clamp(1.4rem, 2.4vw, 2rem);
-  }
-  .site-header {
-    position: relative;
-    z-index: 1;
-    padding-block: 1.05rem;
-  }
-  .site-header::after {
-    content: '';
-    position: absolute;
-    z-index: -1;
-    inset: auto var(--gutter) 0;
-    height: 1px;
-    background: var(--rule);
-  }
-  .brand,
-  nav a {
-    display: inline-flex;
-    align-items: center;
-    min-height: 2.75rem;
-    color: var(--muted);
-    text-decoration: none;
-  }
-  .brand img {
-    width: 2.75rem;
-    height: auto;
-    border-radius: 50%;
-  }
-  nav {
-    font-size: 0.93rem;
-    font-weight: 480;
-  }
-  nav ul {
-    gap: 0 clamp(1.4rem, 2.4vw, 2rem);
-  }
-  nav a[aria-current],
-  nav a:hover {
-    color: var(--accent);
-    text-decoration: none;
-  }
-  nav a[aria-current] {
-    font-weight: 610;
-  }
-  nav .cv {
-    gap: 0.24rem;
-  }
-  .cv svg {
-    width: 0.86rem;
-  }
-  button,
-  button[aria-expanded='false'] path:last-child,
-  button[aria-expanded='true'] path:first-child {
-    display: none;
-  }
-
-  @media (max-width: 48rem) {
-    .site-header {
-      padding-block: 0.65rem;
-      gap: 1rem;
-    }
-    button[hidden] ~ ul {
-      gap: 0 0.8rem;
-      font-size: 0.84rem;
-    }
-    nav:has(button[hidden]) {
-      flex-wrap: wrap;
-      gap: 0.6rem;
-    }
-    .site-header:has(button[hidden]) {
-      align-items: flex-start;
-    }
-    .brand img {
-      width: 2.45rem;
-    }
-    nav {
-      gap: 0.9rem;
-    }
-    nav .cv {
-      font-size: 0.88rem;
-      min-height: 2.25rem;
-    }
-    button:not([hidden]) {
-      display: grid;
-      place-items: center;
-      color: inherit;
-      width: 2.75rem;
-      height: 2.75rem;
-      padding: 0;
-      margin-right: -0.5rem;
-      border: none;
-      background: none;
-      order: 1;
-      cursor: pointer;
-    }
-    button:not([hidden]) + ul {
-      position: absolute;
-      top: calc(100% - 0.6rem);
-      right: var(--gutter);
-      width: min(15rem, 88vw);
-      padding: 0.65rem 1.2rem;
-      background: var(--bg);
-      border: 1px solid var(--rule-strong);
-      box-shadow: 0 0.5rem 1.5rem #182d4714;
-      border-radius: 0.7rem;
-      display: block;
-    }
-    button:not([hidden])[aria-expanded='false'] + ul {
-      display: none;
-    }
-    li a {
-      display: flex;
-    }
-  }
-</style>

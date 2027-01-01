@@ -1,0 +1,120 @@
+@import '@fontsource-variable/inter';
+
+.site-header,
+.site-header nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: clamp(1.4rem, 2.4vw, 2rem);
+}
+.site-header {
+  position: relative;
+  z-index: 4;
+  padding-block: 1.05rem;
+}
+.site-header::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: auto var(--gutter) 0;
+  height: 1px;
+  background: var(--rule);
+}
+.site-header .brand,
+.site-header nav a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  color: var(--muted);
+  text-decoration: none;
+}
+.site-header .brand img {
+  width: 2.75rem;
+  height: auto;
+  border-radius: 50%;
+}
+.site-header nav {
+  font-size: 0.93rem;
+  font-weight: 480;
+}
+.site-header nav ul {
+  gap: 0 clamp(1.4rem, 2.4vw, 2rem);
+}
+.site-header nav a[aria-current],
+.site-header nav a:hover {
+  color: var(--accent);
+  text-decoration: none;
+}
+.site-header nav a[aria-current] {
+  font-weight: 610;
+}
+.site-header nav .cv {
+  gap: 0.24rem;
+}
+.site-header .cv svg {
+  width: 0.86rem;
+}
+.site-header button,
+.site-header button[aria-expanded='false'] path:last-child,
+.site-header button[aria-expanded='true'] path:first-child {
+  display: none;
+}
+
+@media (max-width: 48rem) {
+  .site-header {
+    padding-block: 0.65rem;
+    gap: 1rem;
+  }
+  .site-header button[hidden] ~ ul {
+    gap: 0 0.8rem;
+    font-size: 0.84rem;
+  }
+  .site-header nav:has(button[hidden]) {
+    flex-wrap: wrap;
+    gap: 0.6rem;
+  }
+  .site-header:has(button[hidden]) {
+    align-items: flex-start;
+  }
+  .site-header .brand img {
+    width: 2.45rem;
+  }
+  .site-header nav {
+    gap: 0.9rem;
+  }
+  .site-header nav .cv {
+    font-size: 0.88rem;
+    min-height: 2.25rem;
+  }
+  .site-header button:not([hidden]) {
+    display: grid;
+    place-items: center;
+    color: inherit;
+    width: 2.75rem;
+    height: 2.75rem;
+    padding: 0;
+    margin-right: -0.5rem;
+    border: none;
+    background: none;
+    order: 1;
+    cursor: pointer;
+  }
+  .site-header button:not([hidden]) + ul {
+    position: absolute;
+    top: calc(100% - 0.6rem);
+    right: var(--gutter);
+    width: min(15rem, 88vw);
+    padding: 0.65rem 1.2rem;
+    background: var(--bg);
+    border: 1px solid var(--rule-strong);
+    box-shadow: 0 0.5rem 1.5rem #182d4714;
+    border-radius: 0.7rem;
+    display: block;
+  }
+  .site-header button:not([hidden])[aria-expanded='false'] + ul {
+    display: none;
+  }
+  .site-header li a {
+    display: flex;
+  }
+}

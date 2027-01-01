@@ -1,4 +1,53 @@
-/* Shared reading controls. Leave the article's own type, figures and tables intact. */
+/* Standalone articles don't load the global site stylesheet. */
+:root {
+  font-size: clamp(100%, 0.625vw + 37.5%, 125%);
+}
+.site-header {
+  --bg: #fff;
+  --fg: #162535;
+  --muted: #566a7e;
+  --rule: #e2e9ef;
+  --rule-strong: #bfd1e1;
+  --accent: #1265ad;
+  --gutter: clamp(1.3rem, 5vw, 3rem);
+  width: 100%;
+  max-width: 65rem;
+  margin-inline: auto;
+  padding-inline: var(--gutter);
+  color: var(--fg);
+  font:
+    16px/1.65 'Inter Variable',
+    system-ui,
+    sans-serif;
+}
+.site-header nav {
+  font-family: inherit;
+  line-height: inherit;
+  padding: 0;
+  border: none;
+  flex-wrap: nowrap;
+}
+.site-header ul {
+  display: flex;
+  flex-wrap: wrap;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+article:has(> .byline) > h1 {
+  margin-bottom: 0.25em;
+}
+.byline {
+  margin: 0 0 1.65em;
+  color: var(--quiet);
+  font: 14px/1.6 var(--sans);
+}
+.byline span {
+  white-space: nowrap;
+}
+#top {
+  scroll-margin-top: 110px;
+}
 .with-outline :is(h2, h3, p[id], .discussion) {
   scroll-margin-top: 20px;
 }
@@ -137,6 +186,7 @@
     grid-area: 1 / 2;
     position: sticky;
     align-self: start;
+    margin-top: 28px;
     top: 28px;
     max-height: calc(100vh - 56px);
     display: flex;
@@ -240,6 +290,9 @@
   white-space: pre-wrap;
 }
 @media print {
+  .site-header {
+    display: none !important;
+  }
   .outline,
   .outline-toggle,
   .discussion {
