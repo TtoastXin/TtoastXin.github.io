@@ -47,33 +47,54 @@ const jsonLd = {
 
 <BaseLayout type="profile" jsonLd={jsonLd}>
   <section class="intro" aria-labelledby="intro-name">
-    <div class="intro-text">
+    {site.photo && (
+      <img
+        class="photo"
+        src={withBase(site.photo)}
+        alt={`Portrait of ${site.name}`}
+        width="640"
+        height="640"
+      />
+    )}
+    <div class="identity">
       <h1 id="intro-name">{site.name}</h1>
       <p class="role">
-        {site.role}, {site.affiliation.department} · {site.affiliation.short},{' '}
-        {site.affiliation.city.split(',')[0]}
+        {site.role} <span class="department">{site.affiliation.department}</span>
       </p>
-      {site.bio.map((paragraph) => (
-        <p class="bio">{paragraph}</p>
-      ))}
-      <ContactLinks variant="buttons" />
+      <p class="institute">
+        <a href={site.affiliation.url}>{site.affiliation.name}</a>
+      </p>
+      <p class="location">
+        <svg
+          aria-hidden="true"
+          width="17"
+          height="17"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.8"
+        >
+          <path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0Z" />
+          <circle cx="12" cy="10" r="2.75" />
+        </svg>
+        {site.affiliation.city}
+      </p>
+      <ContactLinks variant="profile" />
     </div>
-    <aside class="intro-side">
-      {site.photo && (
-        <img
-          class="photo"
-          src={withBase(site.photo)}
-          alt={`Portrait of ${site.name}`}
-          width="640"
-          height="640"
-        />
-      )}
-      <p>
-        <a href={site.affiliation.url}>{site.affiliation.name}</a>, {site.affiliation.city}
-        <br />
-        <Supervision compact />
+  </section>
+
+  <section class="section research" aria-labelledby="research-heading">
+    <div class="section-head">
+      <h2 id="research-heading">Research</h2>
+    </div>
+    <div class="section-body">
+      {site.bio.map((paragraph) => (
+        <p>{paragraph}</p>
+      ))}
+      <p class="mentors">
+        <Supervision />
       </p>
-    </aside>
+    </div>
   </section>
 
   {news.length > 0 && (
@@ -145,82 +166,147 @@ const jsonLd = {
 <style>
   .intro {
     display: flex;
-    flex-wrap: wrap;
-    gap: 2.5rem 4rem;
-    align-items: flex-start;
+    align-items: center;
+    justify-content: space-between;
+    gap: clamp(1.8rem, 4vw, 4rem);
   }
-
-  .intro-text {
-    flex: 999 1 30rem;
-    min-width: 0;
-  }
-
-  h1 {
-    margin-bottom: 0.5rem;
-  }
-
-  .role {
-    font-size: 0.95rem;
-    line-height: 1.5;
-    color: var(--muted);
-    margin-bottom: 1.75rem;
-  }
-
-  .bio {
-    font-size: 1.03rem;
-    line-height: 1.7;
-    color: var(--fg-soft);
-    max-width: 37.5rem;
-  }
-
-  .intro :global(.contact) {
-    margin-top: 1.75rem;
-  }
-
-  .intro-side {
-    flex: 1 1 16rem;
-    max-width: 18.75rem;
-  }
-
   .photo {
-    display: block;
-    width: 100%;
+    width: clamp(10rem, 16vw, 11.5rem);
     height: auto;
-    aspect-ratio: 4 / 5;
-    object-fit: cover;
-    border-radius: 4px;
-    margin-bottom: 1rem;
+    border-radius: 50%;
+    order: 1;
+    flex-shrink: 0;
   }
-
-  .intro-side p {
+  h1 {
+    font-size: clamp(2.65rem, 4.4vw, 3.3rem);
+    font-weight: 610;
+    letter-spacing: -0.05em;
+    margin: 0 0 0.85rem -0.035em;
+  }
+  .intro p {
     margin: 0;
-    font-size: 0.84rem;
-    line-height: 1.6;
+    text-wrap: pretty;
+  }
+  .role {
+    font-weight: 500;
+    font-size: 1.09rem;
+    letter-spacing: -0.012em;
+  }
+  .department::before {
+    content: '·';
+    margin-right: 0.3em;
     color: var(--muted);
   }
-
+  .institute {
+    color: var(--fg-soft);
+  }
+  .institute a {
+    color: inherit;
+  }
+  .institute a:hover {
+    color: var(--accent);
+  }
+  .location {
+    display: flex;
+    align-items: center;
+    gap: 0.32rem;
+    color: var(--muted);
+    font-size: 0.92rem;
+    padding-top: 0.28rem;
+  }
+  .location svg {
+    width: 1em;
+  }
+  .intro :global(.contact) {
+    margin-top: 1rem;
+  }
+  .research .section-body {
+    font-size: 1.025rem;
+    line-height: 1.75;
+    color: var(--fg-soft);
+  }
+  .mentors {
+    font-size: 0.945rem;
+    color: var(--muted);
+    margin: 0;
+  }
   .plain {
     list-style: none;
     padding: 0;
     margin: 0;
   }
-
-  .plain :global(.publication:last-child) {
-    border-bottom: 1px solid var(--rule);
-  }
-
   .nowrap {
     white-space: nowrap;
   }
-
-  @media (max-width: 40rem) {
-    .intro-side {
-      order: -1;
-      max-width: 9rem;
+  @media (max-width: 48rem) {
+    .intro {
+      align-items: flex-start;
+      gap: 1.5rem;
     }
-
-    .intro-side p {
-      display: none;
+    .photo {
+      width: 8rem;
+    }
+    .intro :global(.contact) {
+      margin-top: 0.75rem;
+    }
+    .research .section-body {
+      font-size: 1rem;
+    }
+  }
+  @media (max-width: 40rem) {
+    .intro {
+      display: block;
+    }
+    .photo {
+      float: right;
+      width: clamp(4.4rem, 19vw, 6.2rem);
+      margin: 0 0 0.6rem 0.8rem;
+    }
+    h1 {
+      font-size: clamp(2.25rem, 8vw, 2.7rem);
+      margin-bottom: 0.55rem;
+    }
+    .role {
+      font-size: 1rem;
+      line-height: 1.45;
+    }
+    .department {
+      display: block;
+      font-size: 0.95rem;
+      font-weight: 425;
+      color: var(--fg-soft);
+    }
+    .department::before {
+      content: none;
+    }
+    .institute {
+      font-size: 0.95rem;
+      line-height: 1.48;
+      padding-top: 0.35rem;
+      clear: both;
+    }
+    .intro p {
+      text-wrap: balance;
+    }
+    .location {
+      font-size: 0.85rem;
+    }
+  }
+  @media (max-width: 22rem) {
+    .photo {
+      width: 3.85rem;
+      margin-left: 0.45rem;
+    }
+    .department {
+      font-size: 0.875rem;
+    }
+  }
+  @media print {
+    .photo {
+      width: 6rem;
+    }
+    h1 {
+      font-size: 2.4rem;
     }
   }
 </style>
