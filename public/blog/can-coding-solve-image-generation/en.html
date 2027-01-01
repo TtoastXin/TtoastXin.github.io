@@ -8,6 +8,7 @@
 <link rel="stylesheet" href="article.css">
 <link rel="stylesheet" href="../reader.css">
 <script defer src="../reader.js"></script>
+<script defer src="evolution.js"></script>
 <link rel="alternate" hreflang="zh-CN" href="index.html">
 <link rel="alternate" hreflang="en" href="en.html">
 </head>
@@ -16,7 +17,7 @@
 <nav><span><a href="index.html" lang="zh-CN" hreflang="zh-CN">中文</a><b>English</b></span><a href="#samples">Reproduction</a></nav>
 <article>
 <h1 id="title">Can Coding Solve Image Generation?</h1>
-<p class="byline"><time datetime="2027-01-01">Jan 1, 2027</time> · <span lang="en">Xin Zhao + AI</span> · <span>~65 min read</span></p>
+<p class="byline"><time datetime="2027-01-01">Jan 1, 2027</time> <span class="authors" lang="en">Xin Zhao and ChatGPT</span> <span class="duration">~65 min read</span></p>
 <p>I got pretty excited reading Jiayi Weng’s two posts on Heuristic Learning (HL), <a href="https://trinkle23897.github.io/learning-beyond-gradients/">Learning Beyond Gradients</a> and <a href="https://trinkle23897.github.io/beating-neural-nets/">Beating Neural Nets with Code</a>. I wanted to see what Gemini, GPT and Claude would do with a problem I thought might be harder.</p>
 <p><strong>Can you do image generation without neural networks?</strong></p>
 <p>In Jiayi’s ImageNet experiment, a language model writes a classifier. It can inspect the results, change the code and try again. After enough iterations, you have a program that runs on its own. That’s the part of HL I wanted to try here.</p>
@@ -27,6 +28,11 @@
 </figure>
 <p>To my eye, GPT-Astra was miles ahead of Gemini and Claude. I could easily have mistaken some of its images for real photographs. Look at the person in the purple knit hat at the far right of the second row. As they smile, their eyes crinkle and their nose scrunches up too.</p>
 <p>The program Astra wrote generated that entire row without using a single neural network. It took Astra just <strong>25 minutes</strong> to go from reading the prompt to handing in the code. Gemini took seven or eight hours. I stopped Claude after it had been working flat out for five hours.</p>
+<p>Now let’s look at what each of the three models did. Gemini and Claude had exactly the same first thought. Flatten each photograph into a vector of 49,152 numbers, do PCA, draw Gaussian coefficients and turn it back into an image. Gemini fitted 256 directions to 12,000 photos. Claude fitted 512 to 55,000. Astra was already cutting up photographs in its very first version.</p>
+<p id="evolution">I put the images they saved along the way into a 40-second animation.</p>
+<figure class="evolution">
+<figcaption>Each row follows its own development sequence. Timing is for playback only. The first and last frames use the same seeds, but the faces can differ. <span class="unit"><a href="animation/en.html">Open player</a> · <a href="animation/credits.html">Photo credits</a></span></figcaption>
+</figure>
 <p>I was curious. How close did Astra’s portraits come to what a classic GAN could generate?</p>
 <p>Once all three runs were over and the code and parameters were frozen, we ran StyleGAN2 too. We took 1,000 consecutive images from each generator and compared them with the same 5,000 real photographs. FID and KID both measure how close the two image distributions are. Lower is better in both columns.</p>
 <div class="table-scroll"><table class="neural">
@@ -101,14 +107,8 @@
 </blockquote>
 <p>The developers could inspect their own samples, fit parameters to the data and design their own evaluations. Neural networks, pretrained models and gradient-based optimization were off limits during fitting, sampling and automated evaluation. No browsing, reading other projects or calling other models. The generator couldn’t read the dataset at runtime or return a training photo unchanged, lightly edited or reconstructed from an encoding.</p>
 <p>I didn’t specify a score to optimize. I also left the size of the parameter files unrestricted. Both choices would turn out to be interesting.</p>
-<p>I asked each developer to keep two programs, the first one that could produce an image and the one it finally picked. Each had to run when copied to an empty directory with its own parameters. The full task is linked at the end.</p>
-<p>The opening picture showed where the three programs ended up. Here’s what they drew the first time they worked.</p>
-<figure>
-<a href="assets/first.png"><picture><source media="(max-width: 620px)" srcset="assets/first-small.png" width="793" height="546"><img width="883" height="396" src="assets/first.png" alt="The first working versions. Six consecutive images per row, starting with the same seed as in the opening figure. A seed doesn’t designate the same person across programs." /></picture></a>
-<figcaption aria-hidden="true">The first working versions. Six consecutive images per row, starting with the same seed as in the opening figure. A seed doesn’t designate the same person across programs.</figcaption>
-</figure>
-<p>Gemini and Claude had exactly the same first thought. Flatten each photograph into a vector of 49,152 numbers, do PCA, draw Gaussian coefficients and turn it back into an image. Gemini fitted 256 directions to 12,000 photos. Claude fitted 512 to 55,000. Astra was already cutting up photographs.</p>
-<p><a href="#samples">All six batches and the reproduction instructions</a> are at the end. I did the code review, reruns and ablations with Codex after the three runs were over.</p>
+<p>I asked each developer to keep two programs, the first one that could produce an image and the one it finally picked. Each had to run when copied to an empty directory with its own parameters.</p>
+<p><a href="#samples">The full task, all six batches and the reproduction instructions</a> are at the end. I did the code review, reruns and ablations with Codex after the three runs were over.</p>
 <h2 id="gemini">Gemini</h2>
 <p>I took the program Gemini finally handed in and asked it for 64 portraits in a row.</p>
 <figure>

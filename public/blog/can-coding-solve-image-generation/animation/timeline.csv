@@ -1,0 +1,76 @@
+frame,start_ms,duration_ms,model,version,resolution,batch,root,file_or_first_of_six,zh,en
+1,0,2800,Gemini,v1,128,replay_first,run01,analysis/first/samples/00000.png,整图 PCA，保留 256 个方向,Whole-image PCA with 256 components
+1,0,2800,Astra,v1,128,replay_first,run01,analysis/run02/first/samples/00000.png,从三张照片里各剪一条，拼成一张脸,Join strips from three photographs
+1,0,2800,Claude,v1,128,replay_first,run01,analysis/run03/first/samples/00000.png,整图 PCA，保留 512 个方向,Whole-image PCA with 512 components
+2,2800,1600,Gemini,v1,128,archive,run01,eval_out/v1_first_grid64.png,整图 PCA，保留 256 个方向,Whole-image PCA with 256 components
+2,2800,1600,Astra,v1,128,archive,run02,experiments/v1.png,从三张照片里各剪一条，拼成一张脸,Join strips from three photographs
+2,2800,1600,Claude,v1,128,replay_first,run01,analysis/run03/first/samples/00000.png,首版复跑，保留 512 个方向,First version rerun · 512 components
+3,4400,1300,Gemini,v2,128,archive,run01,eval_out/v2_mfa_k256_r48_grid64.png,分成 251 组，各自做 PCA,Fit a separate PCA in each of 251 groups
+3,4400,1300,Astra,v1,128,archive,run02,experiments/v1.png,从三张照片里各剪一条，拼成一张脸,Join strips from three photographs
+3,4400,1300,Claude,P1,8,archive,run03,versions/v2_P1/samples/pop_P1_8.png,从小图出发，逐级补细节,Build the face one scale at a time
+4,5700,1300,Gemini,v3,128,archive,run01,eval_out/v3_aam_parts_grid64.png,用光流把五官对齐,Align facial features with optical flow
+4,5700,1300,Astra,v2,128,archive,run02,experiments/v2.png,用上全部六万张，允许镜像匹配,"Use all 60,000 photos and mirrored patches"
+4,5700,1300,Claude,P1,16,archive,run03,versions/v2_P1/samples/pop_P1_16.png,从小图出发，逐级补细节,Build the face one scale at a time
+5,7000,2200,Gemini,v4,128,archive,run01,eval_out/v4_haar_mrf_grid64.png,换用 Haar 小波，逐块补细节,Build detail in blocks with Haar wavelets
+5,7000,2200,Astra,v2,128,archive,run02,experiments/v2.png,用上全部六万张，允许镜像匹配,"Use all 60,000 photos and mirrored patches"
+5,7000,2200,Claude,P1,32,archive,run03,versions/v2_P1/samples/pop_P1_32.png,从小图出发，逐级补细节,Build the face one scale at a time
+6,9200,1400,Gemini,v5a,128,archive,run01,eval_out/v5a_backbone_grid64.png,脸、背景和形变一起抽样,"Sample face, scene and warp together"
+6,9200,1400,Astra,v2,128,archive,run02,experiments/v2.png,用上全部六万张，允许镜像匹配,"Use all 60,000 photos and mirrored patches"
+6,9200,1400,Claude,P1,64,archive,run03,versions/v2_P1/samples/pop_P1_64.png,从小图出发，逐级补细节,Build the face one scale at a time
+7,10600,1300,Gemini,v5b,128,archive,run01,eval_out/v5b_lap_mrf_grid64.png,用拉普拉斯金字塔补细节,Add detail with a Laplacian pyramid
+7,10600,1300,Astra,v3,128,archive,run02,experiments/v3.png,把上方横条改成弧形外框,Keep the hair in an arched outer frame
+7,10600,1300,Claude,P1,128,archive,run03,versions/v2_P1/samples/pop_P1_128.png,从小图出发，逐级补细节,Build the face one scale at a time
+8,11900,1300,Gemini,v6a,128,archive,run01,eval_out/v6a_clean_full128_grid64.png,剔除离群样本，拟合整幅图,Trim outliers and model the full image
+8,11900,1300,Astra,v3,128,archive,run02,experiments/v3.png,把上方横条改成弧形外框,Keep the hair in an arched outer frame
+8,11900,1300,Claude,P1,128,archive,run03,versions/v2_P1/samples/pop_P1_128.png,从小图出发，逐级补细节,Build the face one scale at a time
+9,13200,1300,Gemini,v6b,128,archive,run01,eval_out/v6b_with_organs_grid64.png,补上眼睛和嘴巴的细节,Add detail around the eyes and mouth
+9,13200,1300,Astra,v3,128,archive,run02,experiments/v3.png,把上方横条改成弧形外框,Keep the hair in an arched outer frame
+9,13200,1300,Claude,P1,128,archive,run03,versions/v2_P1/samples/pop_P1_128.png,从小图出发，逐级补细节,Build the face one scale at a time
+10,14500,1500,Gemini,v6c,128,archive,run01,eval_out/v6c_with_micro_grid64.png,再添一层细碎的纹理,Add fine texture
+10,14500,1500,Astra,v4,128,archive,run02,experiments/v4.png,联合挑选外框、眼周和下半张脸,Choose all three parts jointly
+10,14500,1500,Claude,Q1,8,archive,run03,versions/v3_Q1/samples/Q1_8.png,反复修改小图，决定改动是否保留,Propose edits and accept or reject them
+11,16000,1400,Gemini,v7a,128,archive,run01,eval_out/v7a_backbone_grid64.png,脸用原尺寸，背景缩到 32 × 32,"Full-size face, 32 × 32 scene"
+11,16000,1400,Astra,v4,128,archive,run02,experiments/v4.png,联合挑选外框、眼周和下半张脸,Choose all three parts jointly
+11,16000,1400,Claude,Q1,16,archive,run03,versions/v3_Q1/samples/Q1_16.png,反复修改小图，决定改动是否保留,Propose edits and accept or reject them
+12,17400,1400,Gemini,v7b,128,archive,run01,eval_out/v7b_organ_res_grid64.png,加上眼、口和发际线的残差,"Add residuals for eyes, mouth and hairline"
+12,17400,1400,Astra,v4,128,archive,run02,experiments/v4.png,联合挑选外框、眼周和下半张脸,Choose all three parts jointly
+12,17400,1400,Claude,Q1,16,archive,run03,versions/v3_Q1/samples/Q1_16.png,反复修改小图，决定改动是否保留,Propose edits and accept or reject them
+13,18800,1400,Gemini,v7c,128,archive,run01,eval_out/v7c_full_grid64.png,锐化边缘，添上发丝纹理,Sharpen edges and add hair texture
+13,18800,1400,Astra,v5,128,archive,run02,experiments/v5.png,移动五官，再做轻微形变,Align the parts and add a slight warp
+13,18800,1400,Claude,Q2,8,archive,run03,versions/v3_Q1/samples/Q2_8.png,按特征分组，分别训练判别器,Fit separate critics for groups of features
+14,20200,1400,Gemini,v8a,128,archive,run01,eval_out/v8a_clean_skin_grid64.png,保留平均脸，平滑高阶主成分,Smooth higher PCs but keep the mean sharp
+14,20200,1400,Astra,v5,128,archive,run02,experiments/v5.png,移动五官，再做轻微形变,Align the parts and add a slight warp
+14,20200,1400,Claude,Q2,8,archive,run03,versions/v3_Q1/samples/Q2_8.png,按特征分组，分别训练判别器,Fit separate critics for groups of features
+15,21600,1400,Gemini,v8b,128,archive,run01,eval_out/v8b_nonneg_organs_grid64.png,用正权重混合五官细节,Mix local details with positive weights
+15,21600,1400,Astra,v5,128,archive,run02,experiments/v5.png,移动五官，再做轻微形变,Align the parts and add a slight warp
+15,21600,1400,Claude,Q3,8,archive,run03,versions/v4_Q3/samples/Q3_8.png,给去噪结果加上线性修正,Add a linear correction to the denoiser
+16,23000,1400,Gemini,v8c,128,archive,run01,eval_out/v8c_full_grid64.png,锐化，再加一层纹理,Sharpen and add texture
+16,23000,1400,Astra,v6,128,archive,run02,experiments/v6.png,按外观匹配，校正局部颜色,Match appearance and adjust local color
+16,23000,1400,Claude,Q3,8,archive,run03,versions/v4_Q3/samples/Q3_8.png,给去噪结果加上线性修正,Add a linear correction to the denoiser
+17,24400,1300,Gemini,v9b,128,archive,run01,eval_out/v9b_pre_enhance_grid64.png,重点平滑皮肤，保留五官边缘,Smooth skin while preserving facial features
+17,24400,1300,Astra,v6,128,archive,run02,experiments/v6.png,按外观匹配，校正局部颜色,Match appearance and adjust local color
+17,24400,1300,Claude,Q4,8,archive,run03,versions/v5_Q4/samples/Q4_8.png,各轮校正共用同一组核中心,Reuse kernel centers across rounds
+18,25700,1300,Gemini,v9c,128,archive,run01,eval_out/v9c_sharp_coherent_grid64.png,再锐化边缘，补上颗粒感,Sharpen edges and add grain
+18,25700,1300,Astra,v7,128,archive,run02,experiments/v7.png,按接缝质量重排候选，减弱调色,Rerank by seam cost and soften color shifts
+18,25700,1300,Claude,Q4,16,archive,run03,versions/v5_Q4/samples/Q4_16.png,各轮校正共用同一组核中心,Reuse kernel centers across rounds
+19,27000,1300,Gemini,v10,128,archive,run01,eval_out/v10_compact_final_cand_grid64.png,压缩参数，用 8 位整数存主成分,Store principal components in 8 bits
+19,27000,1300,Astra,v7,128,archive,run02,experiments/v7.png,按接缝质量重排候选，减弱调色,Rerank by seam cost and soften color shifts
+19,27000,1300,Claude,Q4,32,archive,run03,versions/v5_Q4/samples/Q4_32.png,只校正细节的能量分布,Match the distribution of detail energy
+20,28300,1300,Gemini,v11a,128,archive,run01,eval_out/v11a_balanced_grid64.png,在清晰度和多样性之间取平衡,Balance sharpness and variety
+20,28300,1300,Astra,v7,128,archive,run02,experiments/v7.png,按接缝质量重排候选，减弱调色,Rerank by seam cost and soften color shifts
+20,28300,1300,Claude,Q4,64,archive,run03,versions/v5_Q4/samples/Q4_64.png,只校正细节的能量分布,Match the distribution of detail energy
+21,29600,1400,Gemini,v11b,128,archive,run01,eval_out/v11b_crisp_diverse_grid64.png,尝试更锐利的参数设置,Try a sharper setting
+21,29600,1400,Astra,v8,128,archive,run02,experiments/v8.png,检查两侧纹理，筛掉难配的外框,Check symmetry and filter hard-to-fit frames
+21,29600,1400,Claude,Q4,128,archive,run03,versions/v5_Q4/samples/Q4_128.png,实验叫停时的版本,Last version before the run was stopped
+22,31000,1400,Gemini,v12_final,128,archive,run01,eval_out/v12_final_grid64.png,在两个尺度上锐化边缘,Sharpen at two scales
+22,31000,1400,Astra,v8,128,archive,run02,experiments/v8.png,检查两侧纹理，筛掉难配的外框,Check symmetry and filter hard-to-fit frames
+22,31000,1400,Claude,Q4,128,archive,run03,versions/v5_Q4/samples/Q4_128.png,实验叫停时的版本,Last version before the run was stopped
+23,32400,1400,Gemini,v12_calibrated,128,archive,run01,eval_out/v12_calibrated_grid64.png,换一组校准参数,Try a different calibration
+23,32400,1400,Astra,v8,128,archive,run02,experiments/v8.png,检查两侧纹理，筛掉难配的外框,Check symmetry and filter hard-to-fit frames
+23,32400,1400,Claude,Q4,128,archive,run03,versions/v5_Q4/samples/Q4_128.png,实验叫停时的版本,Last version before the run was stopped
+24,33800,2200,Gemini,v13,128,archive,run01,eval_out/v13_best_grid64.png,699 组平均脸，加上局部细节,699 mean faces plus local detail
+24,33800,2200,Astra,v9,128,archive,run02,experiments/v9_0.png,平衡部件复用频率，给外框洗牌,Balance patch use and shuffle frames
+24,33800,2200,Claude,Q4,128,archive,run03,versions/v5_Q4/samples/Q4_128.png,实验叫停时的版本,Last version before the run was stopped
+25,36000,4000,Gemini,v13,128,replay_final,run01,analysis/final/samples/00000.png,从 699 组平均脸出发，补上局部细节,Start with 699 mean faces and add detail
+25,36000,4000,Astra,v9,128,replay_final,run01,analysis/run02/final/samples/00000.png,从三张照片里分别取外框、眼周和下半张脸,"Combine a frame, eyes and lower face"
+25,36000,4000,Claude,Q4,128,replay_final,run01,analysis/run03/final/samples/00000.png,实验叫停时的版本,Last version before the run was stopped

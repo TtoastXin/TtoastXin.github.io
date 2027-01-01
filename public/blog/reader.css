@@ -35,15 +35,43 @@
   margin: 0;
 }
 article:has(> .byline) > h1 {
-  margin-bottom: 0.25em;
+  margin-bottom: 0.4em;
 }
 .byline {
-  margin: 0 0 1.65em;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  margin: 0 0 1.85em;
   color: var(--quiet);
-  font: 14px/1.6 var(--sans);
-}
-.byline span {
+  font:
+    15px/1.6 'Inter Variable',
+    var(--sans);
   white-space: nowrap;
+}
+.byline .authors {
+  color: var(--ink);
+  font-weight: 500;
+}
+.byline .authors::before,
+.byline .duration::before {
+  content: '·';
+  margin: 0 0.85em;
+  color: #869592;
+  font-weight: 400;
+}
+@media (max-width: 520px) {
+  .byline {
+    font-size: 14px;
+    row-gap: 4px;
+  }
+  .byline .authors {
+    width: 100%;
+    order: -1;
+    font-size: 15px;
+  }
+  .byline .authors::before {
+    content: none;
+  }
 }
 #top {
   scroll-margin-top: 110px;

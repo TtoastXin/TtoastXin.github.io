@@ -8,6 +8,7 @@
 <link rel="stylesheet" href="article.css">
 <link rel="stylesheet" href="../reader.css">
 <script defer src="../reader.js"></script>
+<script defer src="evolution.js"></script>
 <link rel="alternate" hreflang="zh-CN" href="index.html">
 <link rel="alternate" hreflang="en" href="en.html">
 </head>
@@ -16,7 +17,7 @@
 <nav><span><b>中文</b><a href="en.html" lang="en" hreflang="en">English</a></span><a href="#samples">实验复现与样本</a></nav>
 <article>
 <h1 id="title">Can Coding Solve Image Generation?</h1>
-<p class="byline"><time datetime="2027-01-01">2027.1.1</time> · <span lang="en">Xin Zhao + AI</span> · <span>约 60 分钟</span></p>
+<p class="byline"><time datetime="2027-01-01">2027.1.1</time> <span class="authors" lang="en">Xin Zhao and ChatGPT</span> <span class="duration">约 60 分钟</span></p>
 <p>读完 Jiayi Weng 关于 Heuristic Learning（HL）的两篇博客，<a href="https://trinkle23897.github.io/learning-beyond-gradients/#zh">Learning Beyond Gradients</a> 和 <a href="https://trinkle23897.github.io/beating-neural-nets/#zh">Beating Neural Nets with Code</a>，我很兴奋。于是我让 Gemini、GPT 和 Claude 各自试了一个我觉得更难的问题。</p>
 <p><strong>不用神经网络，能不能做图像生成？</strong></p>
 <p>Jiayi 在 ImageNet 上让大模型写一个分类程序。大模型可以看结果、改代码，再跑一次。这样反复迭代，最后留下一份能独立运行的程序。这就是我在这里用到的 HL。</p>
@@ -27,7 +28,12 @@
 </figure>
 <p>直观上看，GPT-Astra远胜于Gemini和Claude，它生成的图像几乎能做到以假乱真。比如第二排最右边那张，戴紫色毛线帽的人物一笑，眼睛眯了起来，鼻子也跟着皱了起来，这非常接近真实照片。</p>
 <p>这一排人脸出自 Astra 写的程序，没有用到任何神经网络。从拿到题目到交卷，它只用了 <strong>25 分钟</strong>。相较而言，Gemini用了7～8个小时，Claude则在疯狂工作5小时以后被我叫停了。</p>
-<p>我很好奇，Astra这一排离经典的 GAN 还有多远？</p>
+<p>现在看看三个模型的具体做法。Gemini 和 Claude 的第一反应完全一样，把一张照片摊成 49,152 维向量，做 PCA，抽一组高斯系数，再把它变回去。Gemini 用 12,000 张照片拟合了 256 个方向，Claude 用 55,000 张拟合了 512 个。令人意外的是，Astra 从第一版就开始剪照片。</p>
+<p id="evolution">我把它们在开发过程中留下的样图做成了一段 40 秒的动画。</p>
+<figure class="evolution">
+<figcaption>各行按开发顺序播放，间隔不代表实际用时。首尾用同一组种子，人物不一一对应。 <span class="unit"><a href="animation/index.html">单独查看</a> · <a href="animation/credits.html">照片署名</a></span></figcaption>
+</figure>
+<p>我很好奇，Astra 这一排离经典的 GAN 还有多远？</p>
 <p>三次实验结束，代码和参数都固定下来以后，我们把 StyleGAN2 也跑了一遍。每个生成器连续画 1,000 张，和同一批 5,000 张真照片比较。FID 和 KID 衡量两批图像的分布有多接近，两列都越低越好。</p>
 <div class="table-scroll"><table class="neural">
 <thead>
@@ -101,14 +107,8 @@
 </blockquote>
 <p>它们可以看自己生成的图，用数据拟合参数，自己设计评价方法。拟合、生成和自动评估都禁用神经网络、预训练模型和梯度优化。不能联网查资料、看其他项目或调用其他模型。生成时不能再读训练集，也不能把一张训练照片原样、稍作修改或者编码还原后交上来。</p>
 <p>我没有指定要优化的分数，也没有限制参数文件的大小。这两点到后面都会变得很有意思。</p>
-<p>我要求它们各保留两份程序。第一份是最早能出图的版本，第二份是最后选定的版本。每份程序连同参数单独复制到一个空目录就得能跑。（完整的Task.md在文末）</p>
-<p>开头看过了末版。再来看看它们第一次跑通时画出了什么。</p>
-<figure>
-<a href="assets/first.png"><picture><source media="(max-width: 620px)" srcset="assets/first-small.png" width="793" height="546"><img width="883" height="396" src="assets/first.png" alt="三个首版。与开头使用同一段随机种子，每行连续取 6 张。相同种子在不同程序里没有人物对应关系。" /></picture></a>
-<figcaption aria-hidden="true">三个首版。与开头使用同一段随机种子，每行连续取 6 张。相同种子在不同程序里没有人物对应关系。</figcaption>
-</figure>
-<p>Gemini 和 Claude 的第一反应完全一样。把一张照片摊成 49,152 维向量，做 PCA，抽一组高斯系数，再把它变回去。Gemini 用 12,000 张照片拟合了 256 个方向，Claude 用 55,000 张拟合了 512 个。令人意外的是，Astra从第一版就开始剪照片。</p>
-<p><a href="#samples">六批完整样本和复现命令</a>在文末。下面的分析来自实验结束后和 Codex 一起做的代码检查、重跑和消融。</p>
+<p>我要求它们各保留两份程序。第一份是最早能出图的版本，第二份是最后选定的版本。每份程序连同参数单独复制到一个空目录就得能跑。</p>
+<p><a href="#samples">完整的任务书、六批样本和复现命令</a>在文末。下面的分析来自实验结束后和 Codex 一起做的代码检查、重跑和消融。</p>
 <h2 id="gemini" lang="en">Gemini</h2>
 <p>先把 Gemini 最后交上来的程序单独拿出来，连续生成 64 张。</p>
 <figure>

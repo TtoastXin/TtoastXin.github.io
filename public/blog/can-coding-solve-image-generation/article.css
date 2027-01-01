@@ -134,3 +134,21 @@ article table:not(.downloads) td:last-child, article table:not(.downloads) th:la
 @media(max-width:350px) {
   html[lang=en] .equation { font-size:.81em }
 }
+
+/* Match the width of the archived samples and give the lazy player space to load. */
+.evolution iframe {
+  display:block;
+  border:0;
+  margin:auto;
+  width:min(100%, 848px);
+  /* Keep the controls in view on shorter screens, above the player’s compact breakpoint. */
+  max-width:max(671px, calc((100svh - 182px) * 848 / 656));
+  aspect-ratio:848/656;
+}
+.evolution iframe:not(.ready) { visibility:hidden; margin-bottom:84px }
+@media (max-width: 720px) {
+  .evolution iframe:not(.ready) { margin-bottom:265px }
+}
+@media print {
+  .evolution iframe { display:none }
+}

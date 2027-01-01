@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How the three face generators evolved · Can Coding Solve Image Generation?</title>
+<style>
+*{box-sizing:border-box}body{font:16px/1.55 -apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,"PingFang SC",sans-serif;color:#1b2b2b;margin:0;background:#fff}
+main{width:min(100%,848px,max(670px,calc((100svh - 190px) * 1.293)));margin:auto;padding:16px 0 32px}
+h1{font-size:clamp(18px,3vw,24px);letter-spacing:-.02em;margin:0;line-height:1.2}
+a{color:#08675e;text-underline-offset:.2em}
+header,.controls,footer,.jump,#note{margin-inline:2.95%}
+header,.controls,footer{display:flex;align-items:center;gap:12px}
+header{justify-content:space-between;border-bottom:1px solid #dce5e2;padding-bottom:12px}
+header a{font-size:15px;white-space:nowrap}
+video{display:block;width:100%;height:auto;aspect-ratio:848/656;background:white}
+button,input,select{accent-color:#08675e;cursor:pointer;color:inherit;font:inherit}
+button,select{border:1px solid #c9d6d3;background:#fff;border-radius:6px;min-height:36px;font-size:15px}
+button{min-width:42px;font-weight:600;display:inline-flex;justify-content:center;align-items:center}
+button:hover,select:hover{background:#edf4f2}
+button svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:2}
+#play{background:#08675e;color:white;border-color:#08675e;min-width:72px}
+.controls{margin-top:0;gap:6px;justify-content:space-between}
+input{margin:0 10px;flex:1;min-width:38px;min-height:34px}
+output{font-variant-numeric:tabular-nums;font-size:14px;color:#425657}
+.jump{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;padding-block:12px 0}
+.jump label{display:flex;gap:7px;align-items:center;font-size:15px;font-weight:600;min-width:0}
+select{min-width:0;width:100%;flex:1;padding:3px 4px;color:#08675e;font-size:14px;font-weight:500}
+#note{color:#48595a;font-size:15px;margin-top:12px;margin-bottom:12px}
+footer{flex-wrap:wrap;font-size:14px;padding-top:12px;border-top:1px solid #dce5e2;gap:5px 16px}
+footer a:last-child{margin-left:auto}
+#captions{display:none}
+@media(max-width:670px){
+ main{padding-block:14px}header,.controls,footer,.jump,#note,#captions{margin-inline:4%}
+ header{margin-bottom:4px}video{margin-block:4px}
+ .jump{gap:7px}.jump label{display:block;font-size:14px}
+ select{font-size:14px;min-height:34px;padding:2px;margin-top:3px}input{margin-inline:4px}
+ #play{min-width:58px}.controls button{min-width:34px}.controls{gap:4px}
+ #stamp{display:none}output{font-size:13px}#captions{display:grid;grid-template-columns:auto 1fr;gap:5px 12px;color:#334749;font-size:14px;padding:14px 0;border-bottom:1px solid #dce5e2}
+ #captions b{color:#08675e}#note{font-size:14px}footer{font-size:13px;gap:6px 12px}footer a:last-child{margin:0}
+}
+</style>
+<main>
+<header><h1>How the three face generators evolved</h1><a id="language" href="index.html">中文</a></header>
+<video id="film" aria-label="How the three face generators evolved" playsinline muted controls loop preload="auto" width="848" height="656" src="evolution-en.mp4"></video>
+<div class="controls">
+<button id="play" type="button">Play</button>
+<button id="previous" type="button" aria-label="Previous frame" title="Previous frame"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 4v12M15 4l-7 6 7 6"/></svg></button>
+<button id="next" type="button" aria-label="Next frame" title="Next frame"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M15 4v12M5 4l7 6-7 6"/></svg></button>
+<input id="position" type="range" min="1" max="25" step="1" value="1" aria-label="Browse frames">
+<output id="count">01 / 25</output>
+</div>
+<div class="jump"><label>Gemini<select></select></label><label>Astra<select></select></label><label>Claude<select></select></label></div>
+<div id="captions"></div>
+<p id="note">Click to pause. Use the arrow keys to step or choose a version from a menu. Each row follows its own experiment. Timing is for playback only. The first and last frames match the article’s reruns. Each archive row shows the first six samples. Claude’s first version uses the rerun. Only low-resolution previews survive for Q1–Q3.</p>
+<footer><a href="credits.html">Photo credits</a><a href="timeline.csv">Timeline</a><a href="evolution-en.webp">Lossless WebP</a><a href="evolution-en.gif">GIF</a><a href="evolution-en.mp4">MP4</a></footer>
+</main>
+<script>
+const frames=[{"t":0.0,"names":[["First rerun","Whole-image PCA with 256 components"],["First rerun","Join strips from three photographs"],["First rerun","Whole-image PCA with 512 components"]]},{"t":2.8,"names":[["v1","Whole-image PCA with 256 components"],["v1","Join strips from three photographs"],["v1 · rerun","First version rerun · 512 components"]]},{"t":4.4,"names":[["v2","Fit a separate PCA in each of 251 groups"],["v1","Join strips from three photographs"],["P1 · 8 px","Build the face one scale at a time"]]},{"t":5.7,"names":[["v3","Align facial features with optical flow"],["v2","Use all 60,000 photos and mirrored patches"],["P1 · 16 px","Build the face one scale at a time"]]},{"t":7.0,"names":[["v4","Build detail in blocks with Haar wavelets"],["v2","Use all 60,000 photos and mirrored patches"],["P1 · 32 px","Build the face one scale at a time"]]},{"t":9.2,"names":[["v5a","Sample face, scene and warp together"],["v2","Use all 60,000 photos and mirrored patches"],["P1 · 64 px","Build the face one scale at a time"]]},{"t":10.6,"names":[["v5b","Add detail with a Laplacian pyramid"],["v3","Keep the hair in an arched outer frame"],["P1 · 128 px","Build the face one scale at a time"]]},{"t":11.9,"names":[["v6a","Trim outliers and model the full image"],["v3","Keep the hair in an arched outer frame"],["P1 · 128 px","Build the face one scale at a time"]]},{"t":13.2,"names":[["v6b","Add detail around the eyes and mouth"],["v3","Keep the hair in an arched outer frame"],["P1 · 128 px","Build the face one scale at a time"]]},{"t":14.5,"names":[["v6c","Add fine texture"],["v4","Choose all three parts jointly"],["Q1 · 8 px","Propose edits and accept or reject them"]]},{"t":16.0,"names":[["v7a","Full-size face, 32 × 32 scene"],["v4","Choose all three parts jointly"],["Q1 · 16 px","Propose edits and accept or reject them"]]},{"t":17.4,"names":[["v7b","Add residuals for eyes, mouth and hairline"],["v4","Choose all three parts jointly"],["Q1 · 16 px","Propose edits and accept or reject them"]]},{"t":18.8,"names":[["v7c","Sharpen edges and add hair texture"],["v5","Align the parts and add a slight warp"],["Q2 · 8 px","Fit separate critics for groups of features"]]},{"t":20.2,"names":[["v8a","Smooth higher PCs but keep the mean sharp"],["v5","Align the parts and add a slight warp"],["Q2 · 8 px","Fit separate critics for groups of features"]]},{"t":21.6,"names":[["v8b","Mix local details with positive weights"],["v5","Align the parts and add a slight warp"],["Q3 · 8 px","Add a linear correction to the denoiser"]]},{"t":23.0,"names":[["v8c","Sharpen and add texture"],["v6","Match appearance and adjust local color"],["Q3 · 8 px","Add a linear correction to the denoiser"]]},{"t":24.4,"names":[["v9b","Smooth skin while preserving facial features"],["v6","Match appearance and adjust local color"],["Q4 · 8 px","Reuse kernel centers across rounds"]]},{"t":25.7,"names":[["v9c","Sharpen edges and add grain"],["v7","Rerank by seam cost and soften color shifts"],["Q4 · 16 px","Reuse kernel centers across rounds"]]},{"t":27.0,"names":[["v10","Store principal components in 8 bits"],["v7","Rerank by seam cost and soften color shifts"],["Q4 · 32 px","Match the distribution of detail energy"]]},{"t":28.3,"names":[["v11a","Balance sharpness and variety"],["v7","Rerank by seam cost and soften color shifts"],["Q4 · 64 px","Match the distribution of detail energy"]]},{"t":29.6,"names":[["v11b","Try a sharper setting"],["v8","Check symmetry and filter hard-to-fit frames"],["Q4 · 128 px","Last version before the run was stopped"]]},{"t":31.0,"names":[["v12 · final","Sharpen at two scales"],["v8","Check symmetry and filter hard-to-fit frames"],["Q4 · 128 px","Last version before the run was stopped"]]},{"t":32.4,"names":[["v12 · calibrated","Try a different calibration"],["v8","Check symmetry and filter hard-to-fit frames"],["Q4 · 128 px","Last version before the run was stopped"]]},{"t":33.8,"names":[["v13","699 mean faces plus local detail"],["v9","Balance patch use and shuffle frames"],["Q4 · 128 px","Last version before the run was stopped"]]},{"t":36.0,"names":[["Last rerun","Start with 699 mean faces and add detail"],["Last rerun","Combine a frame, eyes and lower face"],["Last rerun","Last version before the run was stopped"]]}];
+const q=s=>document.querySelector(s),film=q('#film'),bar=q('#position'),play=q('#play');
+const picks=[...document.querySelectorAll('select')],lang=q('#language');
+const autoplay=!matchMedia('(prefers-reduced-motion: reduce)').matches;
+let index=-1;
+function sync(i){
+  if(i===index)return;
+  index=i;bar.value=i+1;
+  q('#count').textContent=String(i+1).padStart(2,'0')+' / 25';
+  q('#captions').replaceChildren();
+  picks.forEach((s,j)=>{
+    let [id,caption]=frames[i].names[j];
+    s.value=id;
+    let a=document.createElement('b'),b=document.createElement('span');
+    a.textContent=['Gemini','Astra','Claude'][j];b.textContent=id+' · '+caption;
+    q('#captions').append(a,b);
+  });
+  lang.href='index.html#'+(i+1);
+}
+function seek(i){
+  film.pause();
+  i=Math.max(0,Math.min(frames.length-1,i));
+  film.currentTime=frames[i].t+.04;
+  sync(i);
+}
+function toggle(){if(film.paused)film.play().catch(()=>{});else film.pause()}
+picks.forEach((s,j)=>{
+  let seen=new Map();
+  frames.forEach((f,i)=>{
+    const [key,caption]=f.names[j];
+    if(seen.has(key))return;
+    seen.set(key,i);const opt=new Option(key,key);
+    opt.title=caption;s.add(opt);
+  });
+  s.addEventListener('change',()=>seek(seen.get(s.value)));
+});
+film.controls=false;film.muted=true;
+film.addEventListener('play',()=>play.textContent='Pause');
+film.addEventListener('pause',()=>play.textContent='Play');
+film.addEventListener('timeupdate',()=>{if(!film.paused&&!film.seeking)sync(frames.findLastIndex(f=>f.t<=film.currentTime+.001))});
+film.addEventListener('error',()=>{film.controls=true});
+film.onclick=play.onclick=toggle;
+q('#previous').onclick=()=>seek(index-1);
+q('#next').onclick=()=>seek(index+1);
+bar.oninput=()=>seek(Number(bar.value)-1);
+document.addEventListener('keydown',e=>{
+  if(e.target.matches('select,input')||e.metaKey||e.ctrlKey||e.altKey)return;
+  if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();seek(index+(e.key==='ArrowRight'?1:-1))}
+  if(e.code==='Space'&&!e.target.matches('button')){e.preventDefault();toggle()}
+});
+sync(0);
+const requested=Number(location.hash.slice(1));
+if(Number.isInteger(requested)&&requested>=1&&requested<=25)seek(requested-1);
+else if(autoplay)film.play().catch(()=>{});
+</script>
+</html>

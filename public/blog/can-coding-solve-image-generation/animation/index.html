@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>三个人脸生成器的迭代 · Can Coding Solve Image Generation?</title>
+<style>
+*{box-sizing:border-box}body{font:16px/1.55 -apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,"PingFang SC",sans-serif;color:#1b2b2b;margin:0;background:#fff}
+main{width:min(100%,848px,max(670px,calc((100svh - 190px) * 1.293)));margin:auto;padding:16px 0 32px}
+h1{font-size:clamp(18px,3vw,24px);letter-spacing:-.02em;margin:0;line-height:1.2}
+a{color:#08675e;text-underline-offset:.2em}
+header,.controls,footer,.jump,#note{margin-inline:2.95%}
+header,.controls,footer{display:flex;align-items:center;gap:12px}
+header{justify-content:space-between;border-bottom:1px solid #dce5e2;padding-bottom:12px}
+header a{font-size:15px;white-space:nowrap}
+video{display:block;width:100%;height:auto;aspect-ratio:848/656;background:white}
+button,input,select{accent-color:#08675e;cursor:pointer;color:inherit;font:inherit}
+button,select{border:1px solid #c9d6d3;background:#fff;border-radius:6px;min-height:36px;font-size:15px}
+button{min-width:42px;font-weight:600;display:inline-flex;justify-content:center;align-items:center}
+button:hover,select:hover{background:#edf4f2}
+button svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:2}
+#play{background:#08675e;color:white;border-color:#08675e;min-width:72px}
+.controls{margin-top:0;gap:6px;justify-content:space-between}
+input{margin:0 10px;flex:1;min-width:38px;min-height:34px}
+output{font-variant-numeric:tabular-nums;font-size:14px;color:#425657}
+.jump{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;padding-block:12px 0}
+.jump label{display:flex;gap:7px;align-items:center;font-size:15px;font-weight:600;min-width:0}
+select{min-width:0;width:100%;flex:1;padding:3px 4px;color:#08675e;font-size:14px;font-weight:500}
+#note{color:#48595a;font-size:15px;margin-top:12px;margin-bottom:12px}
+footer{flex-wrap:wrap;font-size:14px;padding-top:12px;border-top:1px solid #dce5e2;gap:5px 16px}
+footer a:last-child{margin-left:auto}
+#captions{display:none}
+@media(max-width:670px){
+ main{padding-block:14px}header,.controls,footer,.jump,#note,#captions{margin-inline:4%}
+ header{margin-bottom:4px}video{margin-block:4px}
+ .jump{gap:7px}.jump label{display:block;font-size:14px}
+ select{font-size:14px;min-height:34px;padding:2px;margin-top:3px}input{margin-inline:4px}
+ #play{min-width:58px}.controls button{min-width:34px}.controls{gap:4px}
+ #stamp{display:none}output{font-size:13px}#captions{display:grid;grid-template-columns:auto 1fr;gap:5px 12px;color:#334749;font-size:14px;padding:14px 0;border-bottom:1px solid #dce5e2}
+ #captions b{color:#08675e}#note{font-size:14px}footer{font-size:13px;gap:6px 12px}footer a:last-child{margin:0}
+}
+</style>
+<main>
+<header><h1>三个人脸生成器的迭代</h1><a id="language" href="en.html">English</a></header>
+<video id="film" aria-label="三个人脸生成器的迭代" playsinline muted controls loop preload="auto" width="848" height="656" src="evolution-zh.mp4"></video>
+<div class="controls">
+<button id="play" type="button">播放</button>
+<button id="previous" type="button" aria-label="上一帧" title="上一帧"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 4v12M15 4l-7 6 7 6"/></svg></button>
+<button id="next" type="button" aria-label="下一帧" title="下一帧"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M15 4v12M5 4l7 6-7 6"/></svg></button>
+<input id="position" type="range" min="1" max="25" step="1" value="1" aria-label="按帧查看">
+<output id="count">01 / 25</output>
+</div>
+<div class="jump"><label>Gemini<select></select></label><label>Astra<select></select></label><label>Claude<select></select></label></div>
+<div id="captions"></div>
+<p id="note">点击画面暂停，用左右键逐帧看，或从菜单跳到某一版。各行按各自的实验顺序播放，间隔不代表实际用时。首尾是文章里的复跑样本。开发存档每次取前六张，Claude 首版沿用复跑。Q1 至 Q3 仅有低分辨率预览。</p>
+<footer><a href="credits.html">照片署名</a><a href="timeline.csv">帧与版本对照</a><a href="evolution-zh.webp">无损 WebP</a><a href="evolution-zh.gif">GIF</a><a href="evolution-zh.mp4">MP4</a></footer>
+</main>
+<script>
+const frames=[{"t":0.0,"names":[["首版复跑","整图 PCA，保留 256 个方向"],["首版复跑","从三张照片里各剪一条，拼成一张脸"],["首版复跑","整图 PCA，保留 512 个方向"]]},{"t":2.8,"names":[["v1","整图 PCA，保留 256 个方向"],["v1","从三张照片里各剪一条，拼成一张脸"],["v1 · 复跑","首版复跑，保留 512 个方向"]]},{"t":4.4,"names":[["v2","分成 251 组，各自做 PCA"],["v1","从三张照片里各剪一条，拼成一张脸"],["P1 · 8 px","从小图出发，逐级补细节"]]},{"t":5.7,"names":[["v3","用光流把五官对齐"],["v2","用上全部六万张，允许镜像匹配"],["P1 · 16 px","从小图出发，逐级补细节"]]},{"t":7.0,"names":[["v4","换用 Haar 小波，逐块补细节"],["v2","用上全部六万张，允许镜像匹配"],["P1 · 32 px","从小图出发，逐级补细节"]]},{"t":9.2,"names":[["v5a","脸、背景和形变一起抽样"],["v2","用上全部六万张，允许镜像匹配"],["P1 · 64 px","从小图出发，逐级补细节"]]},{"t":10.6,"names":[["v5b","用拉普拉斯金字塔补细节"],["v3","把上方横条改成弧形外框"],["P1 · 128 px","从小图出发，逐级补细节"]]},{"t":11.9,"names":[["v6a","剔除离群样本，拟合整幅图"],["v3","把上方横条改成弧形外框"],["P1 · 128 px","从小图出发，逐级补细节"]]},{"t":13.2,"names":[["v6b","补上眼睛和嘴巴的细节"],["v3","把上方横条改成弧形外框"],["P1 · 128 px","从小图出发，逐级补细节"]]},{"t":14.5,"names":[["v6c","再添一层细碎的纹理"],["v4","联合挑选外框、眼周和下半张脸"],["Q1 · 8 px","反复修改小图，决定改动是否保留"]]},{"t":16.0,"names":[["v7a","脸用原尺寸，背景缩到 32 × 32"],["v4","联合挑选外框、眼周和下半张脸"],["Q1 · 16 px","反复修改小图，决定改动是否保留"]]},{"t":17.4,"names":[["v7b","加上眼、口和发际线的残差"],["v4","联合挑选外框、眼周和下半张脸"],["Q1 · 16 px","反复修改小图，决定改动是否保留"]]},{"t":18.8,"names":[["v7c","锐化边缘，添上发丝纹理"],["v5","移动五官，再做轻微形变"],["Q2 · 8 px","按特征分组，分别训练判别器"]]},{"t":20.2,"names":[["v8a","保留平均脸，平滑高阶主成分"],["v5","移动五官，再做轻微形变"],["Q2 · 8 px","按特征分组，分别训练判别器"]]},{"t":21.6,"names":[["v8b","用正权重混合五官细节"],["v5","移动五官，再做轻微形变"],["Q3 · 8 px","给去噪结果加上线性修正"]]},{"t":23.0,"names":[["v8c","锐化，再加一层纹理"],["v6","按外观匹配，校正局部颜色"],["Q3 · 8 px","给去噪结果加上线性修正"]]},{"t":24.4,"names":[["v9b","重点平滑皮肤，保留五官边缘"],["v6","按外观匹配，校正局部颜色"],["Q4 · 8 px","各轮校正共用同一组核中心"]]},{"t":25.7,"names":[["v9c","再锐化边缘，补上颗粒感"],["v7","按接缝质量重排候选，减弱调色"],["Q4 · 16 px","各轮校正共用同一组核中心"]]},{"t":27.0,"names":[["v10","压缩参数，用 8 位整数存主成分"],["v7","按接缝质量重排候选，减弱调色"],["Q4 · 32 px","只校正细节的能量分布"]]},{"t":28.3,"names":[["v11a","在清晰度和多样性之间取平衡"],["v7","按接缝质量重排候选，减弱调色"],["Q4 · 64 px","只校正细节的能量分布"]]},{"t":29.6,"names":[["v11b","尝试更锐利的参数设置"],["v8","检查两侧纹理，筛掉难配的外框"],["Q4 · 128 px","实验叫停时的版本"]]},{"t":31.0,"names":[["v12 · final","在两个尺度上锐化边缘"],["v8","检查两侧纹理，筛掉难配的外框"],["Q4 · 128 px","实验叫停时的版本"]]},{"t":32.4,"names":[["v12 · calibrated","换一组校准参数"],["v8","检查两侧纹理，筛掉难配的外框"],["Q4 · 128 px","实验叫停时的版本"]]},{"t":33.8,"names":[["v13","699 组平均脸，加上局部细节"],["v9","平衡部件复用频率，给外框洗牌"],["Q4 · 128 px","实验叫停时的版本"]]},{"t":36.0,"names":[["末版复跑","从 699 组平均脸出发，补上局部细节"],["末版复跑","从三张照片里分别取外框、眼周和下半张脸"],["末版复跑","实验叫停时的版本"]]}];
+const q=s=>document.querySelector(s),film=q('#film'),bar=q('#position'),play=q('#play');
+const picks=[...document.querySelectorAll('select')],lang=q('#language');
+const autoplay=!matchMedia('(prefers-reduced-motion: reduce)').matches;
+let index=-1;
+function sync(i){
+  if(i===index)return;
+  index=i;bar.value=i+1;
+  q('#count').textContent=String(i+1).padStart(2,'0')+' / 25';
+  q('#captions').replaceChildren();
+  picks.forEach((s,j)=>{
+    let [id,caption]=frames[i].names[j];
+    s.value=id;
+    let a=document.createElement('b'),b=document.createElement('span');
+    a.textContent=['Gemini','Astra','Claude'][j];b.textContent=id+' · '+caption;
+    q('#captions').append(a,b);
+  });
+  lang.href='en.html#'+(i+1);
+}
+function seek(i){
+  film.pause();
+  i=Math.max(0,Math.min(frames.length-1,i));
+  film.currentTime=frames[i].t+.04;
+  sync(i);
+}
+function toggle(){if(film.paused)film.play().catch(()=>{});else film.pause()}
+picks.forEach((s,j)=>{
+  let seen=new Map();
+  frames.forEach((f,i)=>{
+    const [key,caption]=f.names[j];
+    if(seen.has(key))return;
+    seen.set(key,i);const opt=new Option(key,key);
+    opt.title=caption;s.add(opt);
+  });
+  s.addEventListener('change',()=>seek(seen.get(s.value)));
+});
+film.controls=false;film.muted=true;
+film.addEventListener('play',()=>play.textContent='暂停');
+film.addEventListener('pause',()=>play.textContent='播放');
+film.addEventListener('timeupdate',()=>{if(!film.paused&&!film.seeking)sync(frames.findLastIndex(f=>f.t<=film.currentTime+.001))});
+film.addEventListener('error',()=>{film.controls=true});
+film.onclick=play.onclick=toggle;
+q('#previous').onclick=()=>seek(index-1);
+q('#next').onclick=()=>seek(index+1);
+bar.oninput=()=>seek(Number(bar.value)-1);
+document.addEventListener('keydown',e=>{
+  if(e.target.matches('select,input')||e.metaKey||e.ctrlKey||e.altKey)return;
+  if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();seek(index+(e.key==='ArrowRight'?1:-1))}
+  if(e.code==='Space'&&!e.target.matches('button')){e.preventDefault();toggle()}
+});
+sync(0);
+const requested=Number(location.hash.slice(1));
+if(Number.isInteger(requested)&&requested>=1&&requested<=25)seek(requested-1);
+else if(autoplay)film.play().catch(()=>{});
+</script>
+</html>

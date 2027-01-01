@@ -14,6 +14,14 @@ To my eye, GPT-Astra was miles ahead of Gemini and Claude. I could easily have m
 
 The program Astra wrote generated that entire row without using a single neural network. It took Astra just **25 minutes** to go from reading the prompt to handing in the code. Gemini took seven or eight hours. I stopped Claude after it had been working flat out for five hours.
 
+Now let’s look at what each of the three models did. Gemini and Claude had exactly the same first thought. Flatten each photograph into a vector of 49,152 numbers, do PCA, draw Gaussian coefficients and turn it back into an image. Gemini fitted 256 directions to 12,000 photos. Claude fitted 512 to 55,000. Astra was already cutting up photographs in its very first version.
+
+I put the images they saved along the way into a 40-second animation.
+
+[How the three face generators evolved](animation/en.html) · [Photo credits](animation/credits.html)
+
+Each row follows its own development sequence. Timing is for playback only. The first and last frames use the same seeds, but the faces can differ.
+
 I was curious. How close did Astra’s portraits come to what a classic GAN could generate?
 
 Once all three runs were over and the code and parameters were frozen, we ran StyleGAN2 too. We took 1,000 consecutive images from each generator and compared them with the same 5,000 real photographs. FID and KID both measure how close the two image distributions are. Lower is better in both columns.
@@ -49,15 +57,9 @@ The developers could inspect their own samples, fit parameters to the data and d
 
 I didn’t specify a score to optimize. I also left the size of the parameter files unrestricted. Both choices would turn out to be interesting.
 
-I asked each developer to keep two programs, the first one that could produce an image and the one it finally picked. Each had to run when copied to an empty directory with its own parameters. The full task is linked at the end.
+I asked each developer to keep two programs, the first one that could produce an image and the one it finally picked. Each had to run when copied to an empty directory with its own parameters.
 
-The opening picture showed where the three programs ended up. Here’s what they drew the first time they worked.
-
-![The first working versions. Six consecutive images per row, starting with the same seed as in the opening figure. A seed doesn’t designate the same person across programs.](assets/first.png)
-
-Gemini and Claude had exactly the same first thought. Flatten each photograph into a vector of 49,152 numbers, do PCA, draw Gaussian coefficients and turn it back into an image. Gemini fitted 256 directions to 12,000 photos. Claude fitted 512 to 55,000. Astra was already cutting up photographs.
-
-[All six batches and the reproduction instructions](#samples) are at the end. I did the code review, reruns and ablations with Codex after the three runs were over.
+[The full task, all six batches and the reproduction instructions](#samples) are at the end. I did the code review, reruns and ablations with Codex after the three runs were over.
 
 ## Gemini
 
