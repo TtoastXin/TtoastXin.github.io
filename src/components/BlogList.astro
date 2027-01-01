@@ -19,7 +19,7 @@ const entries = standalone ? posts : posts.slice(0, 3);
   </div>
   {entries.length ? (
     <ul class="dated section-body">
-      {entries.map(({ title, date, zh, en, description, reproduction, preview }) => (
+      {entries.map(({ title, date, zh, en, description, reproduction, github, preview }) => (
         <li>
           <time class="meta" datetime={date}>
             {date.replace('-', '·')}
@@ -39,6 +39,7 @@ const entries = standalone ? posts : posts.slice(0, 3);
                 English
               </a>
               {reproduction && <a href={withBase(reproduction)}>Reproduction</a>}
+              {github && <a href={github}>GitHub</a>}
             </div>
             {standalone && preview && (
               <figure>

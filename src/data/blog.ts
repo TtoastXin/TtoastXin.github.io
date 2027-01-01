@@ -6,6 +6,7 @@ interface BlogPost {
   zh: string;
   en: string;
   reproduction?: string;
+  github?: string;
   preview?: {
     image: string;
     mobile: string;
@@ -25,6 +26,7 @@ export const posts: BlogPost[] = [
     zh: generation,
     en: `${generation}en.html`,
     reproduction: `${generation}en.html#samples`,
+    github: 'https://github.com/TtoastXin/heuristic-image-generation',
     preview: {
       image: `${generation}assets/results.png`,
       mobile: `${generation}assets/results-small.png`,

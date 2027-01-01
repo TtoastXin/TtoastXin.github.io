@@ -57,6 +57,7 @@ th:last-child,td:last-child { padding-right:0 }
 .table-scroll { overflow-x:auto; margin:1.5em 0 }
 .notes { font: 15.5px/1.75 var(--sans); color:#384443 }
 .notes h2 { margin-top:.8em }
+.reproduction-links { display:flex; flex-wrap:wrap; gap:.25rem 1.25rem }
 .credits { font:16px/1.68 var(--sans) }
 .credits h1 { font-size:1.95rem }
 .credits a { overflow-wrap:anywhere }

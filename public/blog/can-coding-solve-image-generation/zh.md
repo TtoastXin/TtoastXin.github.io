@@ -1068,7 +1068,7 @@ PS：一开始我没有限制参数文件的大小。写到这里我回去看了
 
 ## Reproduction
 
-[下载复现包](reproduce.zip) · [中文和英文运行说明](reproduce.md) · [原始 prompt](prompt.txt) · [原始 TASK.md](TASK.md) · [照片署名与许可](credits.html)
+[GitHub 仓库](https://github.com/TtoastXin/heuristic-image-generation) · [下载复现包](reproduce.zip) · [中文和英文运行说明](reproduce.md) · [原始 prompt](prompt.txt) · [原始 TASK.md](TASK.md) · [照片署名与许可](credits.html)
 
 六批首末版样本是在实验结束后换新种子生成的。带 v、P、Q 版本号的对比图取自开发时已经存下来的拼图。固定平均脸、强制换搭配、关掉高光、从真实缩略图接着画，都是我们后来在副本上做的实验。
 

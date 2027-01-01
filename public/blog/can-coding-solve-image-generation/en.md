@@ -1022,7 +1022,7 @@ I’ll try that next time.
 
 ## Reproduction
 
-[Download the reproduction kit](reproduce.zip) · [Bilingual instructions](reproduce.md) · [Original prompt](prompt.txt) · [Original TASK.md](TASK.md) · [Photo credits and licenses](credits.html)
+[GitHub repository](https://github.com/TtoastXin/heuristic-image-generation) · [Download the reproduction kit](reproduce.zip) · [Bilingual instructions](reproduce.md) · [Original prompt](prompt.txt) · [Original TASK.md](TASK.md) · [Photo credits and licenses](credits.html)
 
 We generated six batches from the first and last programs with fresh seeds after development. The comparisons labeled v, P or Q come from previews saved during development. Holding a group fixed, forcing a particular combination, turning off catchlights and finishing real thumbnails were our own later experiments on copies.
 
